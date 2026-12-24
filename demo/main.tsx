@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
-import { createDemo } from "./flow";
+import { createRuntime } from "../adapters/createRuntime";
 import {
   ErpWorkspace,
   Portal,
@@ -11,7 +11,47 @@ import {
 import { formatDate } from "../src/eapproval/api";
 import { panel } from "../src/eapproval/common";
 import { Landmark } from "lucide-react";
-const demo = createDemo(),
+const FONT_OPTIONS = [
+  {
+    id: "gothic",
+    label: "김정철 고딕",
+    family:
+      '"KimjungchulGothic", "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif',
+  },
+  {
+    id: "myungjo",
+    label: "김정철 명조",
+    family:
+      '"KimjungchulMyungjo", "Pretendard", "Noto Sans KR", "Malgun Gothic", serif',
+  },
+  {
+    id: "script",
+    label: "김정철 스크립트",
+    family:
+      '"KimjungchulScript", "Pretendard", "Noto Sans KR", "Malgun Gothic", cursive',
+  },
+  {
+    id: "system",
+    label: "기본 서체",
+    family: '"Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif',
+  },
+] as const;
+
+let selectedFont: (typeof FONT_OPTIONS)[number]["id"] = "gothic";
+
+function applyFont(id: (typeof FONT_OPTIONS)[number]["id"]) {
+  selectedFont = id;
+  const option =
+    FONT_OPTIONS.find((item) => item.id === id) ?? FONT_OPTIONS[0];
+  document.documentElement.style.setProperty(
+    "--hanabok-font-family",
+    option.family,
+  );
+}
+
+applyFont(selectedFont);
+
+const runtime = createRuntime(),
   root = createRoot(document.getElementById("root")!);
 let revision = 0;
 function render() {
@@ -22,7 +62,7 @@ function go(path: string) {
   render();
   window.scrollTo(0, 0);
 }
-configurePortal(demo.portal, go);
+configurePortal(runtime.portal, go);
 window.addEventListener("popstate", render);
 document.addEventListener("click", (e) => {
   const a = (e.target as Element).closest("a");
@@ -41,31 +81,21 @@ document.addEventListener("click", (e) => {
   e.preventDefault();
   go(a.pathname);
 });
-const previewPayments: typeof demo.payments = {
-  queue: demo.payments.queue,
-  async confirm(id, amount, ref) {
-    const actor = demo.actor.id;
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    if (actor !== demo.actor.id)
-      throw Error("가상 역할이 변경되어 지급을 중단했습니다.");
-    await demo.payments.confirm(id, amount, ref);
-  },
-};
 function Queue() {
   const [, update] = useState(0);
   return (
     <div className="space-y-4">
       <PaymentQueue
-        api={previewPayments}
-        canOpen={demo.canOpen}
+        api={runtime.payments}
+        canOpen={runtime.canOpen}
         onPaid={() => update((x) => x + 1)}
       />
-      {demo.finance() && (
+      {runtime.finance() && (
         <section className={panel}>
           <h2 className="font-bold">지급 이력</h2>
-          {demo.history.length === 0
+          {runtime.history.length === 0
             ? "지급 기록이 없습니다."
-            : demo.history.map((h) => (
+            : runtime.history.map((h) => (
                 <div
                   key={h.reference}
                   className="border-t border-slate-200 pt-3"
@@ -114,19 +144,41 @@ function App() {
               </a>
             ))}
           </nav>
+          {runtime.roleSwitcher && (
+            <label>
+              가상 역할{" "}
+              <select
+                className="bg-white text-indigo-900 rounded-lg p-2 font-semibold"
+                value={runtime.roleSwitcher.actor.id}
+                onChange={(e) => {
+                  runtime.roleSwitcher?.switchUser(+e.target.value);
+                  render();
+                }}
+              >
+                {runtime.roleSwitcher.users.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
-            가상 역할{" "}
+            서체{" "}
             <select
+              aria-label="서체 선택"
               className="bg-white text-indigo-900 rounded-lg p-2 font-semibold"
-              value={demo.actor.id}
+              value={selectedFont}
               onChange={(e) => {
-                demo.switchUser(+e.target.value);
+                applyFont(
+                  e.target.value as (typeof FONT_OPTIONS)[number]["id"],
+                );
                 render();
               }}
             >
-              {demo.users.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
+              {FONT_OPTIONS.map((font) => (
+                <option key={font.id} value={font.id}>
+                  {font.label}
                 </option>
               ))}
             </select>
@@ -134,7 +186,7 @@ function App() {
         </div>
       </header>
       <p className="text-center p-2 text-xs bg-indigo-100 text-indigo-900">
-        가상 데이터 전용 · 실제 송금 없음 · 새로고침 시 초기화
+        {runtime.banner}
       </p>
       {path.startsWith("/approvals/") ||
       (path.startsWith("/accounts/") && path !== "/accounts/login/") ? (
@@ -144,9 +196,9 @@ function App() {
           {path === "/payments/" ? (
             <Queue />
           ) : path === "/summary/" ? (
-            <ApprovalDashboard api={demo.portal} />
+            <ApprovalDashboard api={runtime.portal} />
           ) : (
-            <ErpWorkspace apiRequest={demo.api} />
+            <ErpWorkspace apiRequest={runtime.api} />
           )}
         </main>
       )}

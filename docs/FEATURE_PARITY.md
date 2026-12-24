@@ -57,10 +57,10 @@
 
 ## 검증 기록 및 후속 순서
 
-1. npm test에 포함된 엄격한 TypeScript 검사와 13개 테스트 통과. 공통 4개와 제품 9개다.
+1. npm test에 포함된 엄격한 TypeScript 검사와 14개 테스트 통과. 공통 4개와 제품 10개(Firebase 어댑터 계약 경로·인증·역할 전환 제외 검사 포함)다. 실제 Firebase 프로젝트 연결·배포는 수행하지 않았다.
 2. npm run build 및 npm run build:demo 통과. ExcelJS의 약 940 kB 분할 파일에 Vite 크기 경고가 있다. Excel 작업 시 동적으로 읽는다.
-3. npm run test:browser 통과. Chrome에서 역할 전환, 첨부 기안·ZIP, 승인, 지출, 부분·완료 지급, Excel 왕복, 초안 수정·확정, 390px 가로 넘침과 외부 API 호출 부재를 확인했다.
-4. npm pack --dry-run과 npm pack에서 19개 파일을 확인했다. 패키지에는 가상 역할 전환 및 데모 구현이 없다.
+3. npm run test:browser 통과. Chrome에서 초기 시작 서체(`KimjungchulGothic`) 로드 및 서체 전환, 역할 전환, 첨부 기안·ZIP, 승인, 지출, 부분·완료 지급, Excel 왕복, 초안 수정·확정, 390px 가로 넘침과 외부 API 호출 부재를 확인했다.
+4. npm pack --dry-run에서 `dist/style.css`와 `dist/fonts/*.otf` 분리 패키징을 확인했다. 패키지에는 가상 역할 전환 및 데모 구현이 없다.
 5. 다음 통합 우선순위는 결재 게이트웨이 및 상신 순서 확인, 지급 대기함 계약과 격리 PostgreSQL 동시성 시험, 실제 파일 대신 대형 합성 자료 회귀 시험, 부분 이관된 입력 화면 확장이다.
 
 별도 임시 폴더에서 패키지를 오프라인 설치했다. React 18.3.1 단일 인스턴스 사용, 스타일 경로 해석, Portal·ErpWorkspace 내보내기와 PaymentQueue 서버 렌더링을 확인했다. 실제 Django 앱 설치 시험은 제외했다.

@@ -2,6 +2,99 @@
 @source "./";
 @source "../demo";
 
+@font-face {
+  font-family: "KimjungchulGothic";
+  src: url("../font/Kimjungchul_Font/otf/KimjungchulGothic-Light.otf")
+    format("opentype");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "KimjungchulGothic";
+  src: url("../font/Kimjungchul_Font/otf/KimjungchulGothic-Regular.otf")
+    format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "KimjungchulGothic";
+  src: url("../font/Kimjungchul_Font/otf/KimjungchulGothic-Bold.otf")
+    format("opentype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "KimjungchulMyungjo";
+  src: url("../font/Kimjungchul_Font/otf/KimjungchulMyungjo-Light.otf")
+    format("opentype");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "KimjungchulMyungjo";
+  src: url("../font/Kimjungchul_Font/otf/KimjungchulMyungjo-Regular.otf")
+    format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "KimjungchulMyungjo";
+  src: url("../font/Kimjungchul_Font/otf/KimjungchulMyungjo-Bold.otf")
+    format("opentype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "KimjungchulScript";
+  src: url("../font/Kimjungchul_Font/otf/KimjungchulScript-Light.otf")
+    format("opentype");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "KimjungchulScript";
+  src: url("../font/Kimjungchul_Font/otf/KimjungchulScript-Regular.otf")
+    format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "KimjungchulScript";
+  src: url("../font/Kimjungchul_Font/otf/KimjungchulScript-Bold.otf")
+    format("opentype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --hanabok-font-family:
+    "KimjungchulGothic",
+    "Pretendard",
+    "Noto Sans KR",
+    "Malgun Gothic",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+
 @layer base {
   html,
   body,
@@ -12,13 +105,7 @@
 
   html {
     font-size: 16px;
-    font-family:
-      "Pretendard",
-      "Noto Sans KR",
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      sans-serif;
+    font-family: var(--hanabok-font-family);
   }
 }
 @theme {
@@ -48,7 +135,7 @@
 }
 @layer base {
   body {
-    font-family: Pretendard, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    font-family: var(--hanabok-font-family);
     letter-spacing: -0.02em;
   }
   h1,

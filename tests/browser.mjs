@@ -25,6 +25,31 @@ try {
   const wait = (t) => page.getByText(t, { exact: false }).first().waitFor();
   await page.goto("http://127.0.0.1:4197/");
   await wait("700,000원");
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  const initialFont = await page.evaluate(
+    () => getComputedStyle(document.body).fontFamily,
+  );
+  assert.ok(
+    initialFont.includes("KimjungchulGothic"),
+    "initial font should be KimjungchulGothic: " + initialFont,
+  );
+  const gothicLoaded = await page.evaluate(() =>
+    Array.from(document.fonts).some(
+      (f) => f.family.includes("KimjungchulGothic") && f.status === "loaded",
+    ),
+  );
+  assert.ok(gothicLoaded, "KimjungchulGothic font should load");
+  await page.getByLabel("서체 선택").selectOption("myungjo");
+  const switchedFont = await page.evaluate(
+    () => getComputedStyle(document.body).fontFamily,
+  );
+  assert.ok(
+    switchedFont.includes("KimjungchulMyungjo"),
+    "switched font should be KimjungchulMyungjo: " + switchedFont,
+  );
+  await page.getByLabel("서체 선택").selectOption("gothic");
   await click("지급 대기함");
   await click("지급 확인");
   await page.getByRole("spinbutton").fill("100000");

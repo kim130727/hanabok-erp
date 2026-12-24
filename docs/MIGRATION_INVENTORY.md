@@ -204,10 +204,10 @@
 ## 의존성과 연결 경계
 
 - 기존 프로젝트의 backend, contracts, desktop, docs, frontend, logo, scripts, .github 중 결재·재정 UI의 실행에 필요한 소스와 계약만 선택했다. 기존 대상 폴더의 기획 문서는 유지했다. 관계없는 교적 화면, Office Adapter, 데스크톱, 배포 스크립트와 타 제품 리소스는 포함하지 않았다.
-- 원본 App의 React.lazy 진입점은 패키지의 ErpWorkspace로 노출한다. 정적 데모는 첫 화면에 ERP를 표시한다. lucide-react 아이콘, Tailwind 4 테마 및 결재 클래스, 로컬 시스템 폰트를 사용한다. 별도 폰트 파일, HWP WASM, 편집 Worker는 불필요하다.
+- 원본 App의 React.lazy 진입점은 패키지의 ErpWorkspace로 노출한다. 정적 데모는 첫 화면에 ERP를 표시한다. lucide-react 아이콘, Tailwind 4 테마 및 결재 클래스, 로컬 김정철서체 OTF(`font/Kimjungchul_Font/otf/` → `dist/fonts/`, 기본 시작 서체 `KimjungchulGothic`)와 로컬 시스템 폴백 폰트를 사용한다. 라이브러리 빌드(`vite.config.ts`)에서는 CSS 인라인 비대화를 막기 위해 OTF를 `dist/fonts/` 자산으로 분리한다. HWP WASM, 편집 Worker는 불필요하다.
 - eapproval/api.ts의 JSZip은 전체 첨부 다운로드 때, ExcelJS는 Excel 처리 때 동적으로 로드한다. CSS는 dist/style.css로 분리한다. 의존성 버전은 package-lock.json에 잠갔다.
 - backend/approvals의 selectors, permissions, services와 backend/erp의 services, importers, permissions, views를 대조했다. backend/workspace/approval_bridge.py 및 approval_views.py의 문서·작성 양식 상신, 처리와 스냅샷 경로는 workspace.ts가 담당한다. 실제 감사·잠금·교회 범위는 호스트에 유지한다.
-- 새 파일은 src/PaymentQueue.tsx, src/Tools.tsx, src/components/ApprovalDashboard.tsx, src/index.ts, src/host.ts, src/workspace.ts, demo/{main.tsx,flow.ts,ledger.ts,rules.ts}, tests/{flow.test.ts,browser.mjs}, 루트 npm·Vite·TypeScript 설정이다. 호스트 테스트를 복제 실행하지 않고 가상 업무 테스트를 작성했다.
+- 새 파일은 src/PaymentQueue.tsx, src/Tools.tsx, src/components/ApprovalDashboard.tsx, src/index.ts, src/host.ts, src/workspace.ts, demo/{main.tsx,flow.ts,ledger.ts,rules.ts}, adapters/{runtime.ts,createRuntime.ts,README.md,firebase/index.ts}, tests/{flow.test.ts,browser.mjs}, 루트 npm·Vite·TypeScript 설정이다. 호스트 테스트를 복제 실행하지 않고 가상 업무 테스트를 작성했다. `adapters/`는 `src/` 패키지(`dist/`)에 포함하지 않으며, Cloudflare + Firebase 임시 백엔드 연동 시 `contracts/v1` 규격을 유지해 `saenuree3` 호스트 통합 호환성을 보존한다.
 
 ## 원본 기준값
 

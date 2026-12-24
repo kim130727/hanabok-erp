@@ -293,3 +293,73 @@ test("draft updates, approved budget immutability and aggregated overspending", 
   );
   assert.equal((await d.balance())[0], 0);
 });
+
+import { createFirebaseRuntime } from "../adapters/firebase";
+
+test("firebase adapter follows contracts/v1 paths, bearer auth, and excludes role switcher", async () => {
+  const calls: { url: string; method: string; auth?: string; body?: string }[] =
+    [];
+  const mockFetch: typeof fetch = async (input, init) => {
+    const url = String(input);
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    calls.push({
+      url,
+      method: (init?.method ?? "GET").toUpperCase(),
+      auth: headers.Authorization,
+      body: typeof init?.body === "string" ? init.body : undefined,
+    });
+    if (url.includes("/api/v1/erp/payment-queue/")) {
+      return new Response(
+        JSON.stringify({ items: [], count: 0, remaining_total: 0 }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (url.includes("/api/v1/erp/expenses/31/payments/")) {
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    return new Response(JSON.stringify({ detail: "권한이 없습니다." }), {
+      status: 403,
+      headers: { "content-type": "application/json" },
+    });
+  };
+
+  const rt = createFirebaseRuntime({
+    apiBaseUrl: "https://example.invalid/hanabokApi/",
+    getIdToken: async () => "test-token",
+    fetchImpl: mockFetch,
+  });
+
+  assert.equal(rt.mode, "firebase");
+  assert.equal(rt.roleSwitcher, undefined);
+  assert.deepEqual(await rt.payments.queue(1), {
+    items: [],
+    count: 0,
+    remaining_total: 0,
+  });
+  await rt.payments.confirm(31, 100000, "REF-31-A");
+  await assert.rejects(rt.portal("summary"), /권한이 없습니다\./);
+
+  assert.deepEqual(calls, [
+    {
+      url: "https://example.invalid/hanabokApi/api/v1/erp/payment-queue/?page=1",
+      method: "GET",
+      auth: "Bearer test-token",
+      body: undefined,
+    },
+    {
+      url: "https://example.invalid/hanabokApi/api/v1/erp/expenses/31/payments/",
+      method: "POST",
+      auth: "Bearer test-token",
+      body: JSON.stringify({ amount: 100000, reference_no: "REF-31-A" }),
+    },
+    {
+      url: "https://example.invalid/hanabokApi/api/eapproval/summary",
+      method: "POST",
+      auth: "Bearer test-token",
+      body: "{}",
+    },
+  ]);
+});

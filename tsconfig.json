@@ -8,5 +8,5 @@
     "skipLibCheck": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "contracts/v1", "demo"]
+  "include": ["src", "contracts/v1", "demo", "adapters"]
 }
