@@ -1,0 +1,43 @@
+{
+  "name": "@hanabok/erp",
+  "version": "0.1.0",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./style.css": "./dist/style.css"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run typecheck && tsx --test tests/hanabok.test.mjs tests/flow.test.ts",
+    "build": "vite build --mode lib && tsc -p tsconfig.lib.json",
+    "build:demo": "vite build",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "dependencies": {
+    "exceljs": "4.4.0",
+    "jszip": "^3.10.1",
+    "lucide-react": "0.469.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.1.13",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "playwright": "1.51.1",
+    "prettier": "^3.4.0",
+    "tailwindcss": "4.1.13",
+    "tsx": "4.19.3",
+    "typescript": "5.7.3",
+    "vite": "^6.0.5"
+  }
+}

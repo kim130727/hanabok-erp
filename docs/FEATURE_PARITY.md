@@ -1,0 +1,66 @@
+# 하나복 ERP v0.1.0 기능 보존 검증표
+
+2026-12-24 · [원본 파일 목록과 해시](MIGRATION_INVENTORY.md) · [실행 방법](../README.md)
+
+정상 이관은 독립 화면 또는 가상 API에서 해당 동작을 재현해 검사했다는 뜻이다. 운영 데이터, Django, PostgreSQL, 실제 결재 및 송금은 시험하지 않았다. 부분 이관과 추가 검증 필요 항목은 아래의 남은 범위를 확인한다.
+
+- **C**는 tests/hanabok.test.mjs의 공통 계약 회귀 시험이다.
+- **U**는 tests/flow.test.ts의 가상 API 및 파일 시험이다.
+- **B**는 tests/browser.mjs의 Chrome 정적 빌드 시험이다.
+- **대조**는 원본과 컴포넌트 코드를 비교한 범위다.
+
+## 전자결재
+
+|기능|원본|이관 위치|상태|검증과 남은 범위|
+|---|---|---|---|---|
+|결재 현황·바로가기|home.html, App.tsx|ApprovalDashboard, ApprovalListCard|정상 이관|B, 건수와 새 기안 이동. 카드 직접 처리는 추가 검증|
+|기안·제목·본문·결재선|doc_create.html, forms.py|Documents.Editor|정상 이관|B, U, 위원장 선택 및 첨부 상신|
+|드래그·앞뒤 이동·해제|static/js/doc_create.js|Editor|추가 검증 필요|대조, 포인터 및 키보드 버튼 구현. 터치 실기기 미검증|
+|임시 저장·수정·재상신|doc_redraft.html, services.py|Editor, demo/flow|정상 이관|U, 변경 버전 충돌 및 첨부 제거|
+|결재함·검색·CSV|doc_list.html, selectors.py|Documents, api.csv|추가 검증 필요|B 결재 대기 진입. 전체 함의 검색 결과와 CSV 행 대조 필요|
+|본문·결재선·상태·이력|doc_detail.html|DocumentPage|정상 이관|B, U, 첨부와 승인, 처리자 확인|
+|첨부 분할 전송·개별 다운로드·ZIP|doc_detail.html, eapproval/api.ts|api, Editor, DocumentPage|정상 이관|B ZIP 다운로드, U 삭제 후 권한 거부. 대형 파일은 추가 검증|
+|동시 협의 후 순차 결재|approvals/services.py|demo/flow, DocumentPage|정상 이관|U, 선행 협의 및 결재 순서 위반 차단|
+|수신 및 열람|selectors.received_docs, mark_read|Documents, demo/flow|정상 이관|U, 완료 후 READ 기록|
+|반려 사유·회수·재상신|reject, withdraw, redraft|DocumentPage, Editor, ERP|정상 이관|U, 반려 사유 요구, 예약 해제 및 재예약. 지출 금액 변경은 새 신청|
+|회원 검색·프로필·위원장 임면|profile_list.html 두 경로, admin_chair.html|Members, Profile|추가 검증 필요|대조, 합성 사용자만 제공. 운영 계정 접근·그룹 변경 미시험|
+|로그인·비밀번호·세션 종료|accounts, eapproval/Portal|Portal, host.connectHost|호스트 연동 필요|데모 로그아웃은 기안자 전환. 비밀번호 변경은 호스트 전용|
+|업무 문서·양식 상신|TemplatesWorkspace, ApprovalSubmitModal, approval_bridge.py|ApprovalSubmitModal, workspace|부분 이관|U 문서 상신과 열람 제한. 데모는 요청 JSON 해시만 저장. 실제 원본 스냅샷과 양식 상태 동기화는 호스트|
+|Django와 기존 React 포털 연산 연결|api/client.ts, eapproval/api.ts|host, configurePortal|호스트 연동 필요|v1 세션·결재 API와 별도 /api/eapproval/ 게이트웨이를 구별. HTML 경로의 React 전환은 통합 시험 후 진행|
+
+## 예산·지출·지급
+
+|기능|원본|이관 위치|상태|검증과 남은 범위|
+|---|---|---|---|---|
+|회계연도·예산안·과목·금액 수정|api_budgets, ErpWorkspace|Tools, ErpWorkspace|정상 이관|B, U, 초안 수정·확정 후 수정 거부|
+|예산 버전 확정과 가용액|approve_budget_version, get_budget_line_balances|demo/ledger, ErpWorkspace|정상 이관|B, U, 기존 집행 버전 종료, 예약·집행 분리|
+|Excel·CSV 업로드와 검토|importers.py, api_budget_import_detail|demo/ledger, Tools|부분 이관|B, U, 중복·빈칸·0원·수식 오류·해소·확정 제한. 복잡한 원본 셀 참조, 전체 배치 이력 및 서버 300행 제한 검증 필요|
+|집행 CSV·Excel 다운로드|budget_execution_report, 기존 CSV 버튼|Tools.exportReport, hostReportUrl|정상 이관|B Excel 내보내기 후 재가져오기. CSV는 로컬 생성 또는 호스트 링크. Excel 출력은 신규|
+|두 진입점의 지출 초안|ErpWorkspace, HANABOK_PLAN|ErpWorkspace 동일 양식|정상 이관|B, U, 과목별 배분·같은 과목 합산 초과 차단|
+|상신 및 예산 예약|submit_expense_request|ApprovalSubmitModal, demo/flow|정상 이관|B, U, consultant_ids·approver_ids·receiver_ids 분리. 실제 Django의 id__in 조회 순서 확인 필요|
+|최종 승인과 지급 대상 연결|sync_expense_from_approval_document|demo/flow|정상 이관|U, 일반 결재 제외, 승인 금액·연결·잔액 검사|
+|지급 대기함·전체 합계·권한|contracts/v1, ERP 인수 지침|PaymentQueue, demo/flow|정상 이관|C, U, B, 지출 31번·결재 77번, 빈 목록, 권한 거부. 25건 초과는 별도 확인|
+|부분 지급·잔액 지급·이력|confirm_expense_payment|PaymentQueue, ErpWorkspace, demo/main|정상 이관|B, U, 300,000 → 100,000 지급 → 200,000 잔액 → 잔액 0. 가용액 700,000 유지|
+|중복·초과·지연 응답|PaymentsPort, services.py|PaymentQueue, demo/flow|정상 이관|U 잘못된 금액·중복 참조, B 지연 중 버튼 비활성. 통신 단절 후 재시도 실서버 미검증|
+|실제 지급 대기 목록·이력·증빙|HANABOK_API_CONTRACTS 제안|hostPayments|호스트 연동 필요|원본 urls.py에 payment-queue GET 부재. 지급 POST만 존재. 지출 100건 목록으로 대기 총액을 계산하지 않음|
+|승인일·부서 필터 및 수단·지급일 입력|후속 기획|계약 확장 대기|미구현|승인일 원천과 필터·이력 응답 규격 확정 필요|
+|동시 지급·감사·DB 잠금|test_pg_concurrency.py, services.py|Django 유지|호스트 연동 필요|메모리 시험으로 DB 동시성을 보증하지 않음|
+
+## 정기지출·헌금·회계
+
+|기능|원본|이관 위치|상태|검증과 남은 범위|
+|---|---|---|---|---|
+|정기 계약 목록·예정 건 생성|api_recurring_expenses, generate_recurring_occurrence|ErpWorkspace, Tools, ledger|부분 이관|U, 월간 등록과 중복 차단. 기타 주기·종료일 입력 추가 필요|
+|헌금·지정 기금·기초 잔액|api_funds, record_donation|ErpWorkspace, Tools, ledger|부분 이관|U, 무명 헌금과 유입 잔액. 단일 기금 입력 지원. 교적 연결 및 지급별 기금 유출은 호스트|
+|계정·차변·대변·전표·역분개|api_accounts, create_and_post_journal_entry, reverse_journal_entry|Tools, ledger|부분 이관|U, 불균형 차단 및 역분개. 화면은 한 쌍의 차대 계정 입력. 다중 행 편집 미지원|
+|은행 거래 등록과 대사|api_bank_reconciliations|Tools, ledger|정상 이관|U, 같은 금액의 확정 전표와 대사, 중복 거래 처리 거부. 실제 계좌와 통신하지 않음|
+
+## 검증 기록 및 후속 순서
+
+1. npm test에 포함된 엄격한 TypeScript 검사와 13개 테스트 통과. 공통 4개와 제품 9개다.
+2. npm run build 및 npm run build:demo 통과. ExcelJS의 약 940 kB 분할 파일에 Vite 크기 경고가 있다. Excel 작업 시 동적으로 읽는다.
+3. npm run test:browser 통과. Chrome에서 역할 전환, 첨부 기안·ZIP, 승인, 지출, 부분·완료 지급, Excel 왕복, 초안 수정·확정, 390px 가로 넘침과 외부 API 호출 부재를 확인했다.
+4. npm pack --dry-run과 npm pack에서 19개 파일을 확인했다. 패키지에는 가상 역할 전환 및 데모 구현이 없다.
+5. 다음 통합 우선순위는 결재 게이트웨이 및 상신 순서 확인, 지급 대기함 계약과 격리 PostgreSQL 동시성 시험, 실제 파일 대신 대형 합성 자료 회귀 시험, 부분 이관된 입력 화면 확장이다.
+
+별도 임시 폴더에서 패키지를 오프라인 설치했다. React 18.3.1 단일 인스턴스 사용, 스타일 경로 해석, Portal·ErpWorkspace 내보내기와 PaymentQueue 서버 렌더링을 확인했다. 실제 Django 앱 설치 시험은 제외했다.

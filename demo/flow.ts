@@ -1,0 +1,596 @@
+import { status } from "../src/eapproval/api";
+import type { Detail, Member, Role, Operation } from "../src/eapproval/api";
+import type { Payable, PaymentsPort } from "../contracts/v1/ports";
+import type { RequestApi } from "../src/workspace";
+import { ledger } from "./ledger";
+import { check, money } from "./rules";
+const now = () => new Date().toISOString();
+type Expense = Omit<Payable, "status" | "approval_document_id"> & {
+  status: string;
+  approval_document_id: number | null;
+  owner: number;
+  lines: { budget_line_id: number; amount: number; memo: string }[];
+  approved?: number;
+};
+export function createDemo() {
+  const users: Member[] = [
+    "교육부 기안자",
+    "협의 위원",
+    "1차 결재자",
+    "최종 결재자",
+    "수신 위원",
+    "재정 담당자",
+    "관리자",
+  ].map((name, i) => ({
+    id: i + 1,
+    name,
+    username: "demo" + (i + 1),
+    chair: i > 0 && i !== 5,
+    staff: i === 6,
+    superuser: i === 6,
+  }));
+  let me = users[5],
+    seq = 77;
+  const finance = () => me.id === 6 || me.superuser === true;
+  const book = ledger(finance);
+  const docs: Detail[] = [];
+  const expenses: Expense[] = [];
+  const uploads = new Map<
+    number,
+    { name: string; size: number; parts: string[]; owner: number }
+  >();
+  const refs = new Set<string>(),
+    requests = new Map<string, number>();
+  const history: {
+    title: string;
+    amount: number;
+    reference: string;
+    stamp: string;
+  }[] = [];
+  function active(d: Detail) {
+    const pending = d.lines.filter((l) => l.decision === "PENDING");
+    const consult = pending.filter((l) => l.role === "CONSULT");
+    const next = consult.length
+      ? consult
+      : pending.filter((l) => l.role === "APPROVE").slice(0, 1);
+    d.lines.forEach(
+      (l) =>
+        (l.active =
+          ["SUBMITTED", "IN_PROGRESS"].includes(d.status) && next.includes(l)),
+    );
+    d.current_line_order = next[0]?.order || 0;
+    if (!next.length && ["SUBMITTED", "IN_PROGRESS"].includes(d.status))
+      d.status = "COMPLETED";
+  }
+  function visible(d: Detail) {
+    return (
+      me.superuser ||
+      d.created_by_id === me.id ||
+      d.lines.some((l) => l.user_id === me.id)
+    );
+  }
+  function view(d: Detail) {
+    check(visible(d));
+    return structuredClone({
+      ...d,
+      expenseId: expenses.find((x) => x.approval_document_id === d.id)?.id,
+      owner: d.created_by_id === me.id,
+      pending: d.lines.some(
+        (l) => l.active && (me.superuser || l.user_id === me.id),
+      ),
+      received:
+        d.status === "COMPLETED" &&
+        d.lines.some((l) => l.role === "RECEIVE" && l.user_id === me.id),
+    });
+  }
+  function record(d: Detail, action: string, note = "") {
+    d.rev++;
+    d.updated_at = now();
+    d.history.unshift({ action, stamp: d.updated_at, name: me.name, note });
+    active(d);
+  }
+  function compose(data: any, submit: boolean, old?: Detail) {
+    const lines: Detail["lines"] = [];
+    for (const role of ["CONSULT", "APPROVE", "RECEIVE"] as Role[]) {
+      for (const id of new Set<number>(data[role] || [])) {
+        const u = users.find((u) => u.id === id);
+        check(
+          u && (role === "RECEIVE" || u.chair),
+          "위원장 자격을 확인하세요.",
+        );
+        lines.push({
+          id: ++seq,
+          role,
+          user_id: id,
+          name: u.name,
+          order: lines.length + 1,
+          comment: "",
+          active: false,
+          acted_at: null,
+          decision: "PENDING",
+        });
+      }
+    }
+    check(
+      data.title?.trim() &&
+        (!submit || lines.some((l) => l.role === "APPROVE")),
+      "제목과 결재자가 필요합니다.",
+    );
+    const files = (old?.files || []).filter(
+      (f) => !data.remove?.includes(f.id),
+    );
+    for (const id of data.uploads || []) {
+      const f = uploads.get(+id);
+      check(f?.owner === me.id);
+      files.push({ id: +id, name: f.name, size: f.size });
+    }
+    const d: Detail = {
+      id: old?.id ?? ++seq,
+      created_at: old?.created_at || now(),
+      created_by: me.name,
+      created_by_id: me.id,
+      updated_at: now(),
+      title: data.title,
+      content: data.content || "",
+      status: submit ? "SUBMITTED" : "DRAFT",
+      current_line_order: 0,
+      pending: false,
+      received: false,
+      attached: !!files.length,
+      owner: true,
+      files,
+      lines,
+      rev: old?.rev || 0,
+      history: old?.history || [],
+    };
+    record(d, submit ? "submit" : "draft");
+    if (old) Object.assign(old, d);
+    else docs.unshift(d);
+    return d;
+  }
+  function reserve(e: Expense) {
+    const totals = new Map<number, number>();
+    for (const l of e.lines)
+      totals.set(
+        l.budget_line_id,
+        (totals.get(l.budget_line_id) || 0) + money(l.amount),
+      );
+    for (const [id, n] of totals)
+      check(book.line(id).available_amount >= n, "가용 예산이 부족합니다.");
+    for (const [id, n] of totals) book.line(id).reserved_amount += n;
+  }
+  function release(e: Expense) {
+    for (const l of e.lines)
+      book.line(l.budget_line_id).reserved_amount -= l.amount;
+  }
+  function submitExpense(e: Expense, b: any) {
+    check(e.owner === me.id && e.status === "DRAFT");
+    const old = docs.find((d) => d.id === e.approval_document_id);
+    reserve(e);
+    try {
+      const d = compose(
+        {
+          title: e.title,
+          content: e.lines
+            .map(
+              (l) =>
+                book.line(l.budget_line_id).item_name +
+                " · " +
+                l.amount.toLocaleString() +
+                "원 " +
+                l.memo,
+            )
+            .join("\n"),
+          CONSULT: b.consultant_ids,
+          APPROVE: b.approver_ids,
+          RECEIVE: b.receiver_ids,
+        },
+        true,
+        old,
+      );
+      e.approval_document_id = d.id;
+      e.status = "SUBMITTED";
+    } catch (err) {
+      release(e);
+      throw err;
+    }
+  }
+  const portal: Operation = async <T>(op: string, data: any = {}) => {
+    function run(): unknown {
+      const d = docs.find((x) => x.id === data.id),
+        e = expenses.find((x) => x.approval_document_id === data.id);
+      switch (op) {
+        case "me":
+          return me;
+        case "members":
+          return users;
+        case "profile":
+          me.profile = data;
+          me.name = data.full_name || me.name;
+          me.email = data.email;
+          return me;
+        case "password":
+          throw Error("비밀번호 변경은 호스트에서만 가능합니다.");
+        case "logout":
+          me = users[0];
+          return;
+        case "group":
+          check(me.chair || me.staff);
+          users[data.id - 1].chair = data.appoint;
+          return;
+        case "list":
+          return docs.filter(visible).map(view);
+        case "upload":
+          uploads.set(++seq, { ...data, parts: [], owner: me.id });
+          return { id: String(seq) };
+        case "part": {
+          const f = uploads.get(+data.upload);
+          check(f?.owner === me.id);
+          f.parts[data.part] = data.payload;
+          return;
+        }
+        case "download":
+          check(
+            docs.some(
+              (x) => visible(x) && x.files.some((f) => f.id === data.id),
+            ),
+          );
+          return { payload: uploads.get(data.id)?.parts[data.part] };
+        case "draft":
+        case "submit": {
+          const key = me.id + "-" + data.request_id;
+          if (data.request_id && requests.has(key))
+            return { id: requests.get(key) };
+          if (data.id)
+            check(
+              d &&
+                d.created_by_id === me.id &&
+                d.rev === data.rev &&
+                d.status === "DRAFT",
+            );
+          if (e) {
+            check(op === "submit", "지출 초안은 재정 화면에서 상신하세요.");
+            submitExpense(e, {
+              consultant_ids: data.CONSULT,
+              approver_ids: data.APPROVE,
+              receiver_ids: data.RECEIVE,
+            });
+            return { id: d!.id };
+          }
+          const result = compose(data, op === "submit", d);
+          if (data.request_id) requests.set(key, result.id);
+          return { id: result.id };
+        }
+      }
+      check(d && visible(d));
+      if (op === "detail") {
+        for (const l of d.lines)
+          if (
+            d.status === "COMPLETED" &&
+            l.role === "RECEIVE" &&
+            l.user_id === me.id &&
+            l.decision === "PENDING"
+          ) {
+            l.decision = "READ";
+            l.acted_at = now();
+          }
+        return view(d);
+      }
+      check(d.rev === data.rev, "문서가 변경되었습니다. 다시 열어주세요.");
+      if (op === "withdraw") {
+        check(
+          d.created_by_id === me.id &&
+            ["REJECTED", "SUBMITTED", "IN_PROGRESS"].includes(d.status),
+        );
+        if (e) {
+          if (e.status === "SUBMITTED") release(e);
+          e.status = "DRAFT";
+        }
+        d.status = "DRAFT";
+        for (const l of d.lines)
+          Object.assign(l, {
+            decision: "PENDING",
+            acted_at: null,
+            comment: "",
+          });
+      } else {
+        const l = d.lines.find(
+          (l) => l.active && (l.user_id === me.id || me.superuser),
+        );
+        check(l && (op === "approve" || op === "reject"));
+        check(
+          op !== "reject" || data.comment?.trim(),
+          "반려 사유를 입력하세요.",
+        );
+        l.decision = op === "approve" ? "APPROVED" : "REJECTED";
+        l.acted_at = now();
+        l.comment = data.comment || "";
+        d.status = op === "reject" ? "REJECTED" : "IN_PROGRESS";
+      }
+      record(d, op, data.comment);
+      if (e && d.status === "REJECTED") {
+        release(e);
+        e.status = "REJECTED";
+      }
+      if (e && String(d.status) === "COMPLETED") {
+        e.status = "APPROVED";
+        e.approved = e.total_amount;
+      }
+      return view(d);
+    }
+    return run() as T;
+  };
+  const payable = (e: Expense) =>
+    ["APPROVED", "PARTIALLY_PAID"].includes(e.status) &&
+    e.remaining_amount > 0 &&
+    e.approved === e.total_amount &&
+    e.paid_amount + e.remaining_amount === e.total_amount &&
+    docs.some(
+      (d) => d.id === e.approval_document_id && d.status === "COMPLETED",
+    );
+  const payments: PaymentsPort = {
+    async queue(page) {
+      check(finance());
+      check(Number.isInteger(page) && page > 0, "페이지 번호를 확인하세요.");
+      const items = expenses.filter(payable);
+      return {
+        count: items.length,
+        remaining_total: items.reduce((a, e) => a + e.remaining_amount, 0),
+        items: structuredClone(
+          items.slice((page - 1) * 25, page * 25),
+        ) as Payable[],
+      };
+    },
+    async confirm(id, n, ref) {
+      check(finance());
+      money(n);
+      ref = ref.trim();
+      check(ref.trim() && !refs.has(ref), "중복 또는 빈 참조번호입니다.");
+      const e = expenses.find((x) => x.id === id);
+      check(
+        e && payable(e) && n <= e.remaining_amount,
+        "승인 상태와 잔액을 확인하세요.",
+      );
+      let skip = e.paid_amount,
+        left = n;
+      for (const l of e.lines) {
+        const used = Math.min(skip, l.amount);
+        skip -= used;
+        const amount = Math.min(left, l.amount - used);
+        left -= amount;
+        const line = book.line(l.budget_line_id);
+        line.executed_amount += amount;
+        line.reserved_amount -= amount;
+      }
+      refs.add(ref);
+      e.paid_amount += n;
+      e.remaining_amount -= n;
+      e.status = e.remaining_amount ? "PARTIALLY_PAID" : "PAID";
+      history.unshift({
+        title: e.title,
+        amount: n,
+        reference: ref,
+        stamp: now(),
+      });
+    },
+  };
+  const snapshots = new Map<number, object>();
+  const api: RequestApi = async <T>(url: string, init?: RequestInit) => {
+    const path = url.split("?")[0].replace("/api/v1/erp/", ""),
+      id = Number(path.split("/")[1]);
+    const body =
+      init?.body instanceof FormData
+        ? init.body
+        : JSON.parse(String(init?.body || "{}"));
+    const route = url.split("/");
+    if (route[3] === "approvals") {
+      if (route[4] === "summary") {
+        const items = docs
+          .filter(visible)
+          .map((d) => ({ ...view(d), status_label: status[d.status] }));
+        return {
+          inbox: items.filter((d) => d.pending),
+          my_documents: items.filter((d) => d.owner),
+          received: items.filter((d) => d.received),
+          completed: items.filter((d) => d.status === "COMPLETED"),
+          rejected: items.filter((d) => d.status === "REJECTED"),
+          legacy_links: {
+            new_document: "/approvals/new/",
+            docs: "/approvals/docs/",
+          },
+        } as T;
+      }
+      const d = docs.find((x) => x.id === +route[4]);
+      check(d && visible(d));
+      if (route[5] === "snapshots")
+        return {
+          approval_document_id: d.id,
+          status: d.status,
+          status_label: status[d.status],
+          snapshots: snapshots.has(d.id)
+            ? [structuredClone(snapshots.get(d.id))]
+            : [],
+        } as T;
+      if (route[5] === "action") {
+        check(
+          ["approve", "reject", "withdraw"].includes(body.action),
+          "재기안은 문서 편집기에서 진행하세요.",
+        );
+        await portal(body.action, {
+          id: d.id,
+          rev: d.rev,
+          comment: body.comment,
+        });
+        return {
+          approval_document: {
+            id: d.id,
+            title: d.title,
+            status: d.status,
+            status_label: status[d.status],
+          },
+        } as T;
+      }
+    }
+    if (
+      ["documents", "submissions"].includes(route[3]) &&
+      route[5] === "submit-approval"
+    ) {
+      const bytes = new TextEncoder().encode(JSON.stringify(body));
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const d = compose(
+        {
+          title: body.title,
+          content: body.content || body.note,
+          APPROVE: body.approvers,
+          CONSULT: body.consultants,
+          RECEIVE: body.receivers,
+        },
+        true,
+      );
+      const snapshot = {
+        id: ++seq,
+        document_id: +route[4],
+        document_title: d.title,
+        version_number: 1,
+        is_approval_snapshot: true,
+        content_sha256: Array.from(new Uint8Array(digest), (x) =>
+          x.toString(16).padStart(2, "0"),
+        ).join(""),
+        file_size: bytes.length,
+        snapshot_json: body,
+        note: body.note || "",
+        created_at: d.created_at,
+      };
+      snapshots.set(d.id, structuredClone(snapshot));
+      return {
+        approval_document: {
+          id: d.id,
+          title: d.title,
+          status: d.status,
+          status_label: status[d.status],
+          detail_url: "/approvals/" + d.id + "/",
+        },
+        snapshot,
+        submission_status: "SUBMITTED",
+      } as T;
+    }
+    if (url.includes("users/directory"))
+      return {
+        users: users.map((u) => ({
+          ...u,
+          is_chair: u.chair,
+          display_name: u.name,
+        })),
+      } as T;
+    if (path === "expenses/") {
+      if (init?.method === "POST") {
+        check(body.title.trim() && body.lines.length);
+        let total = 0;
+        for (const l of body.lines) {
+          book.validate(body.budget_version_id, l.budget_line_id);
+          total += money(l.amount);
+        }
+        expenses.unshift({
+          id: ++seq,
+          title: body.title,
+          department_name: "교육부",
+          owner: me.id,
+          lines: body.lines,
+          approval_document_id: null,
+          total_amount: total,
+          paid_amount: 0,
+          remaining_amount: total,
+          status: "DRAFT",
+        });
+      }
+      return {
+        expenses: expenses
+          .filter((e) => finance() || me.chair || me.id === e.owner)
+          .map((e) => ({
+            ...e,
+            status_label: labels[e.status],
+            can_view_document: docs.some(
+              (d) => d.id === e.approval_document_id && visible(d),
+            ),
+            approval_status: docs.find((d) => d.id === e.approval_document_id)
+              ?.status,
+          })),
+      } as T;
+    }
+    if (path.startsWith("expenses/")) {
+      if (path.endsWith("payments/"))
+        await payments.confirm(id, body.amount, body.reference_no);
+      else if (path.endsWith("submit/"))
+        submitExpense(
+          expenses.find((e) => e.id === id)!,
+          body,
+        );
+      else throw Error("지원되지 않는 요청");
+      return {} as T;
+    }
+    return (await book.handle(
+      url,
+      body,
+      init?.method === "POST",
+      me.chair,
+    )) as T;
+  };
+  const labels: Record<string, string> = {
+    DRAFT: "초안",
+    APPROVED: "승인",
+    SUBMITTED: "상신",
+    REJECTED: "반려",
+    PARTIALLY_PAID: "부분 지급",
+    PAID: "지급 완료",
+  };
+  me = users[0];
+  const initial = compose(
+    {
+      title: "교육부 교재비",
+      content: "교재 구입 · 300,000원",
+      APPROVE: [4],
+      RECEIVE: [6],
+    },
+    true,
+  );
+  initial.id = 77;
+  initial.lines[0].decision = "APPROVED";
+  initial.lines[0].acted_at = now();
+  me = users[3];
+  record(initial, "approve");
+  expenses.push({
+    id: 31,
+    title: initial.title,
+    department_name: "교육부",
+    owner: 1,
+    approval_document_id: 77,
+    lines: [{ budget_line_id: 1, amount: 300000, memo: "교재" }],
+    approved: 300000,
+    total_amount: 300000,
+    paid_amount: 0,
+    remaining_amount: 300000,
+    status: "APPROVED",
+  });
+  reserve(expenses[0]);
+  me = users[5];
+  return {
+    users,
+    api,
+    portal,
+    payments,
+    finance,
+    canOpen: (p: Payable) =>
+      docs.some((d) => d.id === p.approval_document_id && visible(d)),
+    get actor() {
+      return me;
+    },
+    get history() {
+      check(finance());
+      return history.slice();
+    },
+    switchUser(id: number) {
+      check(users[id - 1]);
+      me = users[id - 1];
+    },
+  };
+}

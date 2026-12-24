@@ -1,0 +1,123 @@
+import { preview } from "vite";
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const server = await preview({
+  build: { outDir: "dist-demo" },
+  preview: { host: "127.0.0.1", port: 4197, strictPort: true },
+});
+let browser, page;
+try {
+  browser = await chromium.launch({
+    channel: process.env.BROWSER_CHANNEL || "chrome",
+    headless: true,
+  });
+  page = await browser.newPage();
+  const errors = [];
+  page.setDefaultTimeout(5000);
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("request", (r) => {
+    if (r.url().includes("/api/") || r.url().startsWith("https:"))
+      errors.push(r.url());
+  });
+  const click = (t) => page.getByText(t, { exact: true }).first().click();
+  const role = (n) =>
+    page.locator("header select").first().selectOption(String(n));
+  const wait = (t) => page.getByText(t, { exact: false }).first().waitFor();
+  await page.goto("http://127.0.0.1:4197/");
+  await wait("700,000원");
+  await click("지급 대기함");
+  await click("지급 확인");
+  await page.getByRole("spinbutton").fill("100000");
+  await click("실제 지급 확인");
+  assert.ok(
+    await page.getByRole("button", { name: "실제 지급 확인" }).isDisabled(),
+  );
+  await wait("부분 지급");
+  await wait("200,000원");
+  await click("지급 확인");
+  await click("실제 지급 확인");
+  await wait("대기 중인 지급 건이 없습니다.");
+  await role(1);
+  await wait("권한이 없습니다");
+  await click("전자결재");
+  await click("새 기안");
+  await page.locator("[name=title]").fill("브라우저 검증");
+  await page.locator("main select").nth(1).selectOption("3");
+  await page.locator("input[type=file]").setInputFiles({
+    name: "sample.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("example"),
+  });
+  await click("결재 상신");
+  await wait("첨부파일 1개");
+  const zip = page.waitForEvent("download");
+  await click("전체 ZIP 다운로드");
+  assert.ok((await zip).suggestedFilename().endsWith(".zip"));
+  await role(3);
+  await click("승인");
+  await wait("완료");
+  await role(1);
+  await click("새 지출결의서");
+  await page.getByPlaceholder("지출 건명 *").fill("교육비 검증");
+  await page.locator("form select").last().selectOption("1");
+  await page.locator("form input[type=number]").last().fill("50000");
+  await click("지출 초안 작성");
+  await click("결재 상신 및 예산 예약");
+  await page
+    .getByRole("button", { name: /최종 결재자/ })
+    .first()
+    .click();
+  await click("결재 상신");
+  await wait("예산 예약 완료");
+  await role(4);
+  await click("결재함");
+  await click("결재 대기");
+  await page.getByText("교육비 검증").first().click();
+  await click("승인");
+  await wait("완료");
+  await role(6);
+  await click("지급 대기함");
+  await wait("50,000원");
+  await click("재정 ERP");
+  const download = page.waitForEvent("download");
+  await click("집행 Excel");
+  const file = await download;
+  await page.locator("input[type=file]").setInputFiles(
+    await file.path().then(async (path) => ({
+      name: "집행.xlsx",
+      mimeType: "application/octet-stream",
+      buffer: await (await import("node:fs/promises")).readFile(path),
+    })),
+  );
+  await wait("가져온 항목을 검토");
+  await page.getByPlaceholder("예산안 제목").fill("시험 편성");
+  await click("예산안 저장");
+  await click("예산안 편성 · 가져온 항목 검토");
+  await click("선택한 초안 금액 수정");
+  await page.getByPlaceholder("금액 · 미편성 가능").first().fill("1100000");
+  await click("예산안 저장");
+  await wait("1,100,000원");
+  await click("예산 확정");
+  await wait("예산이 확정");
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const link of ["지급 대기함", "전자결재", "결재함", "재정 ERP"]) {
+    await click(link);
+    await page.waitForTimeout(200);
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      link + " overflow",
+    );
+  }
+  assert.deepEqual(errors, []);
+  console.log(
+    "PASS browser payments, permissions, attachments, approval, expense, XLSX, mobile, offline",
+  );
+} catch (e) {
+  console.log(await page?.locator("body").innerText());
+  throw e;
+} finally {
+  await browser?.close();
+  server.httpServer.close();
+}

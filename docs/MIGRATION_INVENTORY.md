@@ -1,0 +1,243 @@
+# 하나복 ERP v0.1.0 이관 목록
+
+원본 C:/projects/saenuree3 읽기 전용. 소스·템플릿·테스트·정적 참조 중심 목록. 백엔드 재현은 데모 범위이며 Python 원본은 모두 호스트에 남긴다. 기존 docs 보존. Git, 비밀값, DB, 업로드, 캐시, 배포 설정, 빌드 결과 및 타 제품 런타임 제외.
+
+|원본|분류|대상 또는 근거|
+|---|---|---|
+|AGENTS.md|참고용 문서|기존 docs 및 원본 참조|
+|backend/approvals/__init__.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/approvals/admin.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/approvals/apps.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/approvals/forms.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/approvals/migrations/0001_initial.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/approvals/migrations/0002_alter_documentline_options.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/approvals/migrations/__init__.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/approvals/models.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/approvals/notify.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/approvals/permissions.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/approvals/selectors.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/approvals/services.py|Mock API로 대체|demo (실처리는 호스트)|
+|backend/approvals/templates/approvals/profile_list.html|공통 컴포넌트로 분리|src/eapproval (동작 대조)|
+|backend/approvals/tests.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/approvals/urls.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/approvals/views.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/erp/__init__.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/erp/admin.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/erp/apps.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/erp/importers.py|Mock API로 대체|demo (실처리는 호스트)|
+|backend/erp/migrations/0001_initial.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/erp/migrations/0002_account_donation_donationallocation_journalentry_and_more.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/erp/migrations/__init__.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/erp/models.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/erp/permissions.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/erp/services.py|Mock API로 대체|demo (실처리는 호스트)|
+|backend/erp/test_pg_concurrency.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/erp/tests.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/erp/urls.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/erp/views.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/static/css/app.css|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/static/css/base.css|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/static/css/doc_create.css|공통 컴포넌트로 분리|src/eapproval (동작 대조)|
+|backend/static/img/auth_top.png|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/static/img/auth_top1.png|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/static/img/auth_top1_removebg.png|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/static/js/base.js|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/static/js/doc_create.js|공통 컴포넌트로 분리|src/eapproval (동작 대조)|
+|backend/templates/accounts/login.html|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/templates/accounts/password_change_done.html|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/templates/accounts/password_change_form.html|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/templates/accounts/profile_detail.html|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/templates/accounts/profile_edit.html|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/templates/accounts/signup.html|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/templates/approvals/admin_chair.html|공통 컴포넌트로 분리|src/eapproval (동작 대조)|
+|backend/templates/approvals/doc_create.html|공통 컴포넌트로 분리|src/eapproval (동작 대조)|
+|backend/templates/approvals/doc_detail.html|공통 컴포넌트로 분리|src/eapproval (동작 대조)|
+|backend/templates/approvals/doc_list.html|공통 컴포넌트로 분리|src/eapproval (동작 대조)|
+|backend/templates/approvals/doc_redraft.html|공통 컴포넌트로 분리|src/eapproval (동작 대조)|
+|backend/templates/approvals/home.html|공통 컴포넌트로 분리|src/eapproval (동작 대조)|
+|backend/templates/approvals/profile_list.html|공통 컴포넌트로 분리|src/eapproval (동작 대조)|
+|backend/templates/base.html|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/templates/partials/messages.html|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/templates/partials/navbar.html|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/__init__.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/admin.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/analytics_views.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/api_views.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/approval_bridge.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/approval_views.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/apps.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/bulletin_views.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/cors_middleware.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/home_views.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/management/commands/sync_social_feeds.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/mcp_views.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/meeting_adapter.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/meeting_views.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/migrations/0001_initial.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/migrations/0002_documenttemplate_templateversion_documentsubmission.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/migrations/0003_sermon_worshipservice.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/migrations/0004_homepagesection_meetingroom_meeting_notification_and_more.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/migrations/0005_database_storage.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/migrations/__init__.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/models.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/onlyoffice_views.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/permissions.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/pii_masker.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/services.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/social_sync.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/storage/__init__.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/storage/b2.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/storage/base.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/storage/database.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/storage/factory.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/storage/google_drive.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/storage/local.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/template_engine.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/template_views.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/test_database_config.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/test_hanabok_contracts.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/tests.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/urls.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|backend/workspace/worship_views.py|Django 호스트에서 유지|서버·권한·회귀 시험|
+|contracts/v1/demo.ts|원본 그대로 복사|contracts/v1/demo.ts|
+|contracts/v1/ports.ts|원본 그대로 복사|contracts/v1/ports.ts|
+|contracts/v1/routes.json|원본 그대로 복사|contracts/v1/routes.json|
+|contracts/v1/tsconfig.json|원본 그대로 복사|contracts/v1/tsconfig.json|
+|docs/ARCHITECTURE.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/CHURCH_COMMUNITY.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/CHURCH_DESIGN.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/CHURCH_ERP_CHMS_PLAN.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/CHURCH_HOME_CMS.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/CLOUDFLARE_DEPLOY.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/COST_ESTIMATE.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/Church Dev Studio 통합 기획서.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/DATABASE_SCHEMA.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/DECISIONS.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/DEPLOYMENT.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/DEV_STUDIO.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/EAPPROVAL_INTEGRATION.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/ELECTRONIC_BULLETIN.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/GOOGLE_DRIVE_INTEGRATION.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/HANABOK_API_CONTRACTS.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/HANABOK_ARCHITECTURE.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/HANABOK_ERP_HANDOVER.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/HANABOK_HOST_HANDOVER.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/HANABOK_MEMBERS_HANDOVER.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/HANABOK_OFFICE_HANDOVER.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/HANABOK_PLAN.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/HANABOK_VERSION_POLICY.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/MCP_ARCHITECTURE.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/MEETING_INTEGRATION.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/NOTIFICATION_SYSTEM.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/OFFICE_ADAPTER.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/OPEN_SOURCE_REFERENCES.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/OPERATIONS_MANUAL.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/PROJECT_VISION.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/PUBLIC_CONTENT_POLICY.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/REQUIREMENTS.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/ROADMAP.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/SECURITY.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/SOCIAL_INTEGRATION.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/STORAGE_ADAPTER.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/TEMPLATE_SYSTEM.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/TEST_PLAN.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/UI_UX_GUIDELINES.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/WORSHIP_STUDIO.md|참고용 문서|기존 docs 및 원본 참조|
+|docs/genoffice_betteroffice_기능비교 명세.md|참고용 문서|기존 docs 및 원본 참조|
+|frontend/package-lock.json|이관 제외|필요 의존성만 별도 설정|
+|frontend/package.json|이관 제외|필요 의존성만 별도 설정|
+|frontend/src/App.tsx|공통 컴포넌트로 분리|src/components/ApprovalListCard.tsx, ApprovalDashboard.tsx, demo/main.tsx|
+|frontend/src/adapters/office/commandAdapter.ts|이관 제외|제품 범위 외|
+|frontend/src/adapters/office/rhwpAdapter.ts|이관 제외|제품 범위 외|
+|frontend/src/adapters/office/ribbonCommands.ts|이관 제외|제품 범위 외|
+|frontend/src/adapters/office/storage.ts|이관 제외|제품 범위 외|
+|frontend/src/adapters/office/templateBinder.ts|이관 제외|제품 범위 외|
+|frontend/src/adapters/office/types.ts|이관 제외|제품 범위 외|
+|frontend/src/api/client.ts|API Adapter로 대체|src/host.ts, src/workspace.ts (결재 관련 메서드 추출)|
+|frontend/src/components/ApprovalSubmitModal.tsx|복사 후 독립 프로젝트에 맞게 수정|src/components/ApprovalSubmitModal.tsx|
+|frontend/src/components/BulletinCmsWorkspace.tsx|이관 제외|제품 범위 외|
+|frontend/src/components/ChurchDataWorkspace.tsx|이관 제외|제품 범위 외|
+|frontend/src/components/ConnectionError.tsx|이관 제외|제품 범위 외|
+|frontend/src/components/DocxEditorPanel.tsx|이관 제외|제품 범위 외|
+|frontend/src/components/HtmlMarkdownEditorPanel.tsx|이관 제외|제품 범위 외|
+|frontend/src/components/HwpEditorPanel.tsx|이관 제외|제품 범위 외|
+|frontend/src/components/LoginView.tsx|이관 제외|제품 범위 외|
+|frontend/src/components/MeetingWorkspace.tsx|이관 제외|제품 범위 외|
+|frontend/src/components/OfficeRibbon.tsx|이관 제외|제품 범위 외|
+|frontend/src/components/OnlyOfficePanel.tsx|이관 제외|제품 범위 외|
+|frontend/src/components/PdfPreviewPanel.tsx|이관 제외|제품 범위 외|
+|frontend/src/components/PptxEditorPanel.tsx|이관 제외|제품 범위 외|
+|frontend/src/components/PublicChurchHome.tsx|이관 제외|제품 범위 외|
+|frontend/src/components/SpreadsheetPanel.tsx|이관 제외|제품 범위 외|
+|frontend/src/components/TemplatesWorkspace.tsx|API Adapter로 대체|제출물 상신은 ApprovalSubmitModal, 양식 편집은 호스트|
+|frontend/src/components/WorshipStudioWorkspace.tsx|이관 제외|제품 범위 외|
+|frontend/src/components/useOfficeFile.ts|이관 제외|제품 범위 외|
+|frontend/src/devstudio/DevStudio.tsx|이관 제외|제품 범위 외|
+|frontend/src/devstudio/task.ts|이관 제외|제품 범위 외|
+|frontend/src/eapproval/Documents.tsx|복사 후 독립 프로젝트에 맞게 수정|src/eapproval/Documents.tsx|
+|frontend/src/eapproval/Members.tsx|복사 후 독립 프로젝트에 맞게 수정|src/eapproval/Members.tsx|
+|frontend/src/eapproval/Portal.tsx|복사 후 독립 프로젝트에 맞게 수정|src/eapproval/Portal.tsx|
+|frontend/src/eapproval/api.ts|복사 후 독립 프로젝트에 맞게 수정|src/eapproval/api.ts|
+|frontend/src/eapproval/common.tsx|원본 그대로 복사|src/eapproval/common.tsx|
+|frontend/src/features/erp/ErpWorkspace.tsx|복사 후 독립 프로젝트에 맞게 수정|src/features/erp/ErpWorkspace.tsx|
+|frontend/src/features/members/MembersWorkspace.tsx|이관 제외|제품 범위 외|
+|frontend/src/index.css|공통 컴포넌트로 분리|src/index.css 공통 테마·결재 규칙|
+|frontend/src/main.tsx|이관 제외|제품 범위 외|
+|frontend/src/types/workspace.ts|공통 컴포넌트로 분리|src/workspace.ts ApprovalSummaryItem|
+|frontend/src/vite-env.d.ts|이관 제외|제품 범위 외|
+|frontend/tests/devstudio.test.mjs|이관 제외|제품 범위 외|
+|frontend/tests/django.test.mjs|Django 호스트에서 유지|라우팅 회귀 시험|
+|frontend/tests/hanabok.test.mjs|복사 후 독립 프로젝트에 맞게 수정|tests/hanabok.test.mjs|
+|frontend/tests/office.test.mjs|이관 제외|제품 범위 외|
+|frontend/vite.config.ts|이관 제외|필요 의존성만 별도 설정|
+|frontend/worker/django.mjs|이관 제외|호스트 세션 및 경로 전달 전용|
+|products.json|참고용 문서|기존 docs 및 원본 참조|
+|scripts/check_hanabok.ps1|이관 제외|제품 범위 외|
+|scripts/test_eapproval_gateway.py|Django 호스트에서 유지|PostgreSQL 게이트웨이 검증|
+|frontend/public/saenuree3.jpg|이관 제외|교회 고유 식별 이미지 대신 제품명 표시|
+|frontend/public/sw.js|이관 제외|호스트 서비스 워커 및 캐시 정책|
+|frontend/public/manifest.webmanifest|이관 제외|기존 앱 설치 정보|
+|frontend/public/_headers|이관 제외|운영 배포 설정|
+|frontend/public/icon.svg|이관 제외|기존 앱 아이콘|
+|frontend/public/bulletin.png|이관 제외|주보 이미지|
+
+## 의존성과 연결 경계
+
+- 기존 프로젝트의 backend, contracts, desktop, docs, frontend, logo, scripts, .github 중 결재·재정 UI의 실행에 필요한 소스와 계약만 선택했다. 기존 대상 폴더의 기획 문서는 유지했다. 관계없는 교적 화면, Office Adapter, 데스크톱, 배포 스크립트와 타 제품 리소스는 포함하지 않았다.
+- 원본 App의 React.lazy 진입점은 패키지의 ErpWorkspace로 노출한다. 정적 데모는 첫 화면에 ERP를 표시한다. lucide-react 아이콘, Tailwind 4 테마 및 결재 클래스, 로컬 시스템 폰트를 사용한다. 별도 폰트 파일, HWP WASM, 편집 Worker는 불필요하다.
+- eapproval/api.ts의 JSZip은 전체 첨부 다운로드 때, ExcelJS는 Excel 처리 때 동적으로 로드한다. CSS는 dist/style.css로 분리한다. 의존성 버전은 package-lock.json에 잠갔다.
+- backend/approvals의 selectors, permissions, services와 backend/erp의 services, importers, permissions, views를 대조했다. backend/workspace/approval_bridge.py 및 approval_views.py의 문서·작성 양식 상신, 처리와 스냅샷 경로는 workspace.ts가 담당한다. 실제 감사·잠금·교회 범위는 호스트에 유지한다.
+- 새 파일은 src/PaymentQueue.tsx, src/Tools.tsx, src/components/ApprovalDashboard.tsx, src/index.ts, src/host.ts, src/workspace.ts, demo/{main.tsx,flow.ts,ledger.ts,rules.ts}, tests/{flow.test.ts,browser.mjs}, 루트 npm·Vite·TypeScript 설정이다. 호스트 테스트를 복제 실행하지 않고 가상 업무 테스트를 작성했다.
+
+## 원본 기준값
+
+아래는 이관 시점에 읽은 핵심 원본의 SHA-256이다. 원본 그대로 복사한 파일은 대상과 바이트 단위로 대조했다.
+
+| 경로 | SHA-256 |
+|---|---|
+|backend/approvals/services.py|e8e822fb8b1b5fac2bec04c4550043e35a5e8d50ece249633dfc5d50ed194753|
+|backend/erp/importers.py|fe2179d22c7b1d7a8f62b57ab7bfde0aadd6e1920030d3fbde66dab15b820193|
+|backend/erp/services.py|25887cb1879e34e42a252cbb9edbfa4276de99bf74b3735746fb41fa009d29b2|
+|backend/erp/views.py|0dbc21536ab832dcd762b884f9dd79640d0aeb0640cd701ef737107c8a6bcf44|
+|backend/templates/approvals/admin_chair.html|332db47cd4f407491c91de3756fbdef4b8e8160717bf2d7e9162e93fe85d1ad7|
+|backend/templates/approvals/doc_create.html|c7a828cb19ec9fe7de65fcb95ae9d6e6de72f7fef09501738cfedcfd182ecd10|
+|backend/templates/approvals/doc_detail.html|cccc6901f36c14dfe816e0968f7230c7c9a6a8e581c5f6ac6d19b7bf78495d42|
+|backend/templates/approvals/doc_list.html|6907421c477a1f1673e919a2431f8982294799bf64f82fb462a9cdec08719c33|
+|backend/templates/approvals/doc_redraft.html|cda1e63eb37e50144f7a7dae1f3edc70f6bf85f96d9365efa6009a8f190079b5|
+|backend/templates/approvals/home.html|71d9baf3501efad5bd4e974b2d948ce59830b766ea91471612cc45e81f5d4aad|
+|backend/templates/approvals/profile_list.html|ac8775d3eca0f76979ce2d98357fbfb0958929e2c7b789bcabd15d1cb2de113b|
+|backend/workspace/approval_bridge.py|ccbfb2193912d6c6a6e63f52df2b1a0b562d01d3dea08b93664d937cb3c45b1a|
+|backend/workspace/approval_views.py|19ff0d9cb62026d8709f41fa3a35ee1b6f59e7cc3ac650b6d527e4643e1ed777|
+|contracts/v1/demo.ts|833826b41e1c9f467c6be0bb95a54be000402cf0cefc8a8866205e21745ea31a|
+|contracts/v1/ports.ts|4c9a4eb45c5c1737a15f7e3e5fc0ff3b24e67a5a15a6103ea999d49a459f444b|
+|contracts/v1/routes.json|5d5239a0f114350f98cda2470f2ae46fd3af54d43e80171eb321f27becac8570|
+|contracts/v1/tsconfig.json|3b49f7896612479da06e870661d87128ec7fa763e40bf544afc4c12c183f2a05|
+|frontend/src/App.tsx|9d51073ade9f7bb301170dbe1a6b7f744b2a6180a31a56b7b857a2d69894bd5b|
+|frontend/src/api/client.ts|bcf3fdc06afb22e6f9c8e6f360c319aa5536abf068cbdcbc2d5636c55d7db473|
+|frontend/src/components/ApprovalSubmitModal.tsx|1bbc4c0fdbf5a4433e0b1059009d2da103fe00048cc73024aa7d6b109cdce2b8|
+|frontend/src/eapproval/Documents.tsx|76ebd43e5f3afc21502bd38f233e05f11b9187e9510f945377150ab22be618ed|
+|frontend/src/eapproval/Members.tsx|bfd3228007163cb57998cc2742140ce7330eaaff65ded3855fd95288bd313b07|
+|frontend/src/eapproval/Portal.tsx|cab41fbdac72e17bef025ea004134563e28b259149a2e804e5a3e2cf600eea71|
+|frontend/src/eapproval/api.ts|a7357b883f37b0f02ed25c7c9429aad4fec9710c49e8f4f062ca1ff65ea1fca9|
+|frontend/src/eapproval/common.tsx|7fe429452fcbb180832bee0b3a3fa27313bcea0bdfa7a587990dc68f1f7c2001|
+|frontend/src/features/erp/ErpWorkspace.tsx|928376492ce281c8190242cf965296229dfaa5e9ca6ee32f8f2ff94e37d89464|

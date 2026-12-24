@@ -1,0 +1,55 @@
+# 하나복 전자결재 & ERP v0.1.0
+
+React 18과 TypeScript로 구성한 독립 패키지 및 정적 데모. 원본 구현과의 대응은 [이관 목록](docs/MIGRATION_INVENTORY.md)과 [기능 검증표](docs/FEATURE_PARITY.md)에 기록한다.
+
+## 로컬 실행
+
+Node 20.11 및 npm 10에서 검증했다. PowerShell에서 다음 명령을 실행한다.
+
+~~~powershell
+npm.cmd ci
+npm.cmd run dev
+~~~
+
+화면에 표시된 로컬 주소로 접속한다. 데모는 탭 메모리에서 동작한다. 새로고침하면 사용자, 문서, 첨부, 재정 기록이 초기화된다. 실제 회원 정보나 운영 문서를 입력하지 않는다.
+
+1. 기본 재정 담당자로 지급 대기함을 연다. 지출 31번과 결재 77번이 연결되어 있다. 100000원을 확인하면 200000원이 남고, 나머지 금액을 확인하면 대기함이 비고 이력이 두 건으로 늘어난다.
+2. 교육부 기안자로 전환한다. 전자결재의 새 지출결의서 또는 재정 ERP의 지출 초안 작성에서 같은 양식을 사용한다. 과목과 금액을 입력하고 초안을 만든 뒤 결재선을 선택해 상신한다.
+3. 협의 위원, 1차 결재자, 최종 결재자, 수신 위원 순으로 역할을 바꾼다. 결재함에서 순서와 상태를 확인한다. 반려하면 기안자가 회수 후 재상신할 수 있다. 금액을 바꿀 때는 새 지출을 작성한다. 일반 기안 본문은 지급 자료가 되지 않는다.
+4. 재정 담당자 또는 관리자로 예산을 편성하고 헌금, 회계, 은행 대사를 시험한다. Excel 또는 UTF-8 CSV 첫 행에 방향, 분류, 항목, 금액, 산정 근거를 사용한다. 수식은 실행하지 않는다. 오류를 검토하고 초안을 저장한 뒤 확정한다.
+
+## 검증과 빌드
+
+~~~powershell
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+npm.cmd run build:demo
+npm.cmd run test:browser
+npm.cmd pack --dry-run
+npm.cmd pack
+~~~
+
+브라우저 테스트는 설치된 Chrome과 127.0.0.1의 4197 포트를 사용하고 종료 시 닫는다. Edge 사용 시 환경 변수 BROWSER_CHANNEL을 msedge로 설정한다. Cloudflare Pages 정적 빌드 명령은 npm run build:demo, 출력은 dist-demo이다. 하위 경로도 index.html로 연결하는 SPA 구성을 사용한다. 계정과 Worker 설정은 포함하지 않는다. 파일을 직접 더블클릭하지 말고 로컬 HTTP 또는 HTTPS에서 실행한다.
+
+## 호스트 통합
+
+npm 패키지에는 dist의 ES 모듈, 타입과 스타일을 포함한다. React와 React DOM은 호스트의 18.3 버전을 공유한다. 호스트 앱에서 @hanabok/erp/style.css를 한 번 불러온다. Tailwind 기본 스타일과 테마 변수가 전역에 적용되므로 호스트 CSS와 대조한다.
+
+~~~tsx
+import { ErpWorkspace, apiRequest, connectHost, hostReportUrl } from "@hanabok/erp"
+import "@hanabok/erp/style.css"
+
+export async function openErp() {
+  const session = await connectHost()
+  if (!session.authenticated) throw Error("로그인이 필요합니다.")
+  return <ErpWorkspace apiRequest={apiRequest} reportUrl={hostReportUrl} />
+}
+~~~
+
+- 같은 출처의 Django 세션과 CSRF를 사용한다. 권한은 서버가 다시 검사한다. Mock으로 자동 전환하지 않는다.
+- workspace(apiRequest)는 사용자 검색, 결재 현황, 문서 및 작성 양식 상신, 결재 처리, 스냅샷 조회를 제공한다. ApprovalSubmitModal에는 apiRequest를 전달한다.
+- Portal은 페이지당 하나의 어댑터를 사용한다. 렌더링 전에 configurePortal(adapter, navigate)를 설정한다. 원본 React의 gateway는 /api/eapproval/ 연산을 전제로 하며 기존 Django의 HTML 경로와 별도다. 호스트에 이 규격이 없다면 기존 Django 화면을 유지하고 Operation을 구현한 뒤 전환한다.
+- PaymentQueue에는 PaymentsPort를 주입한다. hostPayments의 대기함 GET은 제안 단계다. 실제 지급 POST를 실행하기 전에 호스트가 목록, 권한, 중복 처리, 잠금과 감사 이력을 검증해야 한다. 실서버 연결이나 배포를 수행하지 않았다.
+
+[공통 연동 규격](docs/HANABOK_API_CONTRACTS.md) · [인수 지침](docs/HANABOK_ERP_HANDOVER.md) · [버전 정책](docs/HANABOK_VERSION_POLICY.md)
