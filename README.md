@@ -30,7 +30,7 @@ npm.cmd pack --dry-run
 npm.cmd pack
 ~~~
 
-브라우저 테스트는 설치된 Chrome과 127.0.0.1의 4197 포트를 사용하고 종료 시 닫는다. Edge 사용 시 환경 변수 BROWSER_CHANNEL을 msedge로 설정한다. Cloudflare Pages 정적 빌드 명령은 npm run build:demo, 출력은 dist-demo이다. 하위 경로도 index.html로 연결하는 SPA 구성을 사용한다. 계정과 Worker 설정은 포함하지 않는다. 파일을 직접 더블클릭하지 말고 로컬 HTTP 또는 HTTPS에서 실행한다.
+브라우저 테스트는 설치된 Chrome과 127.0.0.1의 4197 포트를 사용하고 종료 시 닫는다. Edge 사용 시 환경 변수 BROWSER_CHANNEL을 msedge로 설정한다. Cloudflare Pages 정적 빌드 명령은 npm run build:demo, 출력은 dist-demo이다. 하위 경로도 index.html로 연결하는 SPA 구성을 사용한다. 계정 정보는 포함하지 않는다. 파일을 직접 더블클릭하지 말고 로컬 HTTP 또는 HTTPS에서 실행한다.
 
 ## 호스트 통합
 
@@ -57,3 +57,12 @@ export async function openErp() {
 ## 독립 웹앱
 
 [Firebase 로컬 실행과 Django 전환](adapters/README.md)을 참고한다. `build:app`은 Firebase를 기본으로 사용하며 기존 `build:demo`는 오프라인 시연용이다.
+
+## Cloudflare Workers 데모
+
+합성 데이터 미리보기용 `wrangler.demo.jsonc`는 `dist-demo/index.html`을 첫 화면과 하위 경로 탐색에 사용한다. `npm run build`로 생성하는 `dist`에는 HTML이 없다. Firebase 앱 `dist-app`은 별도다.
+
+- 저장소 루트에서 빌드 명령은 `npm run build:demo`이다.
+- 로컬 확인은 `npx wrangler dev --local --config wrangler.demo.jsonc`로 실행한다.
+- 별도 승인 후 Workers Builds의 배포 명령은 `npx wrangler deploy --config wrangler.demo.jsonc`이다. 대상 Worker 이름은 `hanabok-erp`이다. 별도 설정 파일이므로 명령에 `--config`를 포함한다.
+- 404가 지속되면 활성 버전의 빌드 로그에서 정적 자산 업로드와 대상 Worker를 확인하고 workers.dev 주소가 활성화되어 있는지 점검한다.

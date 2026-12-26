@@ -72,3 +72,7 @@
 - tests/firebase-browser.mjs는 Firebase CLI 14의 로컬 Hosting·Auth·Functions·Firestore 및 Chrome에서 로그인, 재정 권한, 가상 역할 미노출, 지급 대기함, 로그아웃을 확인했다. 설치된 CLI 13.1에서는 Node 22 설정을 읽지 못했다. 로컬 Functions는 설치된 Node 24에서 실행됐다.
 - Firebase 독립 모드에서는 위원장 임명을 staff 또는 superuser로 제한하고 지정된 결재선만 처리할 수 있다. 기존 위원장 화면의 권한 버튼은 서버에서 거부될 수 있다. 이메일 프로필 편집은 Auth 로그인 주소를 바꾸지 않는다.
 - 실제 Firebase 프로젝트, Node 22 운영 런타임, Django 세션·PostgreSQL, Office 원본 스냅샷, 대형 예산·장기 보관, 백업 복구, 비용 및 대규모 동시 접속은 검증하지 않았다. 실제 송금은 지원하지 않는다. npm 설치 시 루트 의존성 감사에서 높음 4건과 보통 1건이 보고돼 운영 전 검토가 필요하다.
+
+## Cloudflare Workers 데모 경로
+
+공개 주소의 /와 /index.html에서 HTTP 404를 확인했다. wrangler.demo.jsonc와 로컬 Wrangler 4.172.1에서 /와 /approvals/ 탐색은 HTML 200, 진입 JS와 CSS도 각각 올바른 콘텐츠 유형으로 200을 반환했다. 타입 검사와 14개 테스트, build, build:demo, test:browser, pack --dry-run을 통과했다. 공개 Worker의 기존 배포 원인은 미확정이며 재배포와 공개 화면 복구는 확인하지 않았다.
