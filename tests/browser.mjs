@@ -24,7 +24,12 @@ try {
     page.locator("header select").first().selectOption(String(n));
   const wait = (t) => page.getByText(t, { exact: false }).first().waitFor();
   async function checkPaymentHeader() {
+    await page.mouse.move(0, 0);
     const header = page.locator("header").first();
+    assert.equal(
+      await header.locator('[aria-current="page"]').getAttribute("href"),
+      "/payments/",
+    );
     const colors = (locator) =>
       locator.evaluateAll((nodes) =>
         nodes.map((node) => {
@@ -33,10 +38,10 @@ try {
         }),
       );
     const white = "rgb(255, 255, 255)";
-    const dark = "rgb(16, 57, 41)";
-    assert.deepEqual(await colors(header), [[white, dark]]);
+    const dark = "rgb(22, 59, 112)";
+    assert.deepEqual(await colors(header), [[white, "rgb(101, 105, 78)"]]);
     assert.deepEqual(await colors(header.locator('a[href="/payments/"]')), [
-      [white, "rgb(17, 85, 61)"],
+      [white, "rgb(22, 59, 112)"],
     ]);
     assert.deepEqual(await colors(header.locator("select")), [
       [dark, white],
@@ -48,6 +53,11 @@ try {
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
+  assert.equal(await page.locator(".hb-totals dt").count(), 5);
+  assert.equal(
+    await page.locator(".hb-totals dd").nth(2).innerText(),
+    "700,000원",
+  );
   const initialFont = await page.evaluate(
     () => getComputedStyle(document.body).fontFamily,
   );

@@ -1,7 +1,7 @@
 import { ApprovalSubmitModal } from "../../components/ApprovalSubmitModal";
 import { Tools, exportReport } from "../../Tools";
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Download, Plus, Upload, Wallet } from "lucide-react";
+import { CheckCircle2, Download, Plus, Upload } from "lucide-react";
 type ApiRequest = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 interface BudgetVersionItem {
@@ -398,24 +398,62 @@ export default function ErpWorkspace({
           }}
         />
       )}
-      <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Wallet className="w-5 h-5 text-indigo-600" />
-            <div>
-              <h1 className="text-xl font-bold">
-                재정 · 예산 · 지출결의 (Hanabok ERP)
-              </h1>
-              <p className="text-xs text-slate-500">
-                예산 편성·예약·집행 통제 및 기존 전자결재 연동 (초안/확정 버전
-                엄격 분리)
-              </p>
+      <div className="hb-hero">
+        <svg
+          aria-hidden="true"
+          width="106"
+          height="66"
+          viewBox="0 0 106 66"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M12 45a41 41 0 0 1 82 0" stroke="#bf825f" />
+          <path d="M53 14v27M43 24h20" strokeWidth="4" />
+          <path d="M53 52Q36 41 9 48L3 59Q30 54 53 63Q76 54 103 59L97 48Q70 41 53 52ZM53 52v11" />
+          <path
+            d="M17 52q15-3 29 3m14 0q14-6 29-3"
+            stroke="#bf825f"
+            strokeWidth="1.6"
+          />
+        </svg>
+        <h1>재정 · 예산 · 지출결의</h1>
+        <p>
+          {currentVersion && (
+            <>
+              {currentVersion.fiscal_year}년 {currentVersion.title} ·{" "}
+              {currentVersion.status_label}
+            </>
+          )}
+        </p>
+      </div>
+      {subTab === "budget" && (
+        <dl className="hb-totals" aria-label="예산 요약">
+          {(
+            [
+              ["수입 편성", totals.income],
+              ["지출 편성", totals.expense],
+              ["가용 예산", totals.available],
+              ["결재 예약액", totals.reserved],
+              ["집행 확정액", totals.executed],
+            ] as const
+          ).map(([label, amount]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{loading || !budgets ? "—" : fmtWon(amount)}</dd>
             </div>
-          </div>
-
+          ))}
+        </dl>
+      )}
+      <section className="hb-finance bg-white border border-slate-200 p-4 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold">예산 관리</h2>
           <div className="flex flex-wrap items-center gap-2">
             {budgets && budgets.versions.length > 0 && (
               <select
+                aria-label="예산 버전"
                 value={selectedVersionId ?? ""}
                 onChange={(e) => {
                   const id = Number(e.target.value);
@@ -539,6 +577,7 @@ export default function ErpWorkspace({
           ).map(([key, label]) => (
             <button
               key={key}
+              aria-pressed={subTab === key}
               type="button"
               onClick={() => {
                 setError("");
@@ -709,26 +748,6 @@ export default function ErpWorkspace({
 
         {subTab === "budget" && (
           <>
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-              {[
-                ["수입 편성", fmtWon(totals.income)],
-                ["지출 편성", fmtWon(totals.expense)],
-                ["결재 예약액", fmtWon(totals.reserved)],
-                ["집행 확정액", fmtWon(totals.executed)],
-                ["가용 예산", fmtWon(totals.available)],
-              ].map(([label, value]) => (
-                <div
-                  key={label}
-                  className="p-3 rounded-xl bg-slate-50 border border-slate-200"
-                >
-                  <div className="text-xs text-slate-500">{label}</div>
-                  <div className="text-base font-bold text-slate-900">
-                    {value}
-                  </div>
-                </div>
-              ))}
-            </div>
-
             <div className="overflow-x-auto">
               <table className="w-full text-sm border-collapse">
                 <thead>

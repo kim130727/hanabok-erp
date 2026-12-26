@@ -21,25 +21,31 @@ function externalizeLibFonts(): Plugin {
         },
       );
     },
-    generateBundle(_options, bundle) {
-      for (const file of fonts) {
-        this.emitFile({
-          type: "asset",
-          fileName: `fonts/${file}`,
-          source: readFileSync(
-            resolve(process.cwd(), "font/Kimjungchul_Font/otf", file),
-          ),
-        });
-      }
-      for (const asset of Object.values(bundle)) {
-        if (
-          asset.type === "asset" &&
-          asset.fileName.endsWith(".css") &&
-          typeof asset.source === "string"
-        ) {
-          asset.source = asset.source.replaceAll(FONT_PLACEHOLDER, "./fonts/");
+    generateBundle: {
+      order: "post",
+      handler(_options, bundle) {
+        for (const file of fonts) {
+          this.emitFile({
+            type: "asset",
+            fileName: `fonts/${file}`,
+            source: readFileSync(
+              resolve(process.cwd(), "font/Kimjungchul_Font/otf", file),
+            ),
+          });
         }
-      }
+        for (const asset of Object.values(bundle)) {
+          if (
+            asset.type === "asset" &&
+            asset.fileName.endsWith(".css") &&
+            typeof asset.source === "string"
+          ) {
+            asset.source = asset.source.replaceAll(
+              FONT_PLACEHOLDER,
+              "./fonts/",
+            );
+          }
+        }
+      },
     },
   };
 }

@@ -10,7 +10,7 @@ import {
 } from "../src";
 import { formatDate } from "../src/eapproval/api";
 import { panel } from "../src/eapproval/common";
-import { Landmark } from "lucide-react";
+
 const FONT_OPTIONS = [
   {
     id: "gothic",
@@ -125,34 +125,9 @@ export function mount(runtime: ErpAppRuntime) {
     const path = location.pathname;
     return (
       <div className="min-h-screen bg-slate-50 text-slate-800 text-sm">
-        <header className="bg-indigo-900 text-white">
-          <div className="max-w-6xl px-4 py-4 mx-auto flex flex-wrap gap-4 items-center">
-            <a
-              href="/"
-              className="inline-flex items-center gap-2 text-lg font-bold mr-auto"
-            >
-              <Landmark />
-              하나복 ERP
-            </a>
-            <nav className="flex flex-wrap gap-1">
-              {[
-                ["/", "재정 ERP"],
-                ["/summary/", "전자결재"],
-                ["/approvals/docs/", "결재함"],
-                ["/payments/", "지급 대기함"],
-              ].map(([url, title]) => (
-                <a
-                  key={url}
-                  className={
-                    "rounded-lg px-3 py-2 hover:bg-indigo-700 " +
-                    (path === url ? "bg-indigo-700 font-bold" : "")
-                  }
-                  href={url}
-                >
-                  {title}
-                </a>
-              ))}
-            </nav>
+        <header className="hb-header">
+          <div className="hb-utility">
+            <p>{runtime.banner}</p>
             {runtime.mode === "firebase" && (
               <button onClick={() => void runtime.portal("logout")}>
                 로그아웃
@@ -162,7 +137,7 @@ export function mount(runtime: ErpAppRuntime) {
               <label>
                 가상 역할{" "}
                 <select
-                  className="bg-white text-indigo-900 rounded-lg p-2 font-semibold"
+                  className="bg-white text-indigo-900 rounded px-2 py-1 font-semibold"
                   value={runtime.roleSwitcher.actor.id}
                   onChange={(e) => {
                     runtime.roleSwitcher?.switchUser(+e.target.value);
@@ -181,7 +156,7 @@ export function mount(runtime: ErpAppRuntime) {
               서체{" "}
               <select
                 aria-label="서체 선택"
-                className="bg-white text-indigo-900 rounded-lg p-2 font-semibold"
+                className="bg-white text-indigo-900 rounded px-2 py-1 font-semibold"
                 value={selectedFont}
                 onChange={(e) => {
                   applyFont(
@@ -198,15 +173,60 @@ export function mount(runtime: ErpAppRuntime) {
               </select>
             </label>
           </div>
+          <div className="hb-menu">
+            <a href="/" className="hb-brand">
+              <svg
+                aria-hidden="true"
+                width="54"
+                height="46"
+                viewBox="0 0 54 46"
+                fill="none"
+              >
+                <path
+                  fill="#205aa1"
+                  d="M8 38C-5 10 29 -7 47 9C26 0 3 16 8 38Z"
+                />
+                <path
+                  fill="#36ac96"
+                  d="M12 39C1 18 29 -2 52 19C30 7 9 19 12 39Z"
+                />
+                <path
+                  fill="#e6b442"
+                  d="M25 36C10 17 34 8 49 22C34 14 17 21 25 36Z"
+                />
+                <path fill="#506d39" d="M1 35Q15 44 39 33Q18 50 1 35Z" />
+              </svg>
+              하나복 ERP
+            </a>
+            <nav aria-label="주요 업무">
+              {[
+                ["/", "재정 ERP"],
+                ["/summary/", "전자결재"],
+                ["/approvals/docs/", "결재함"],
+                ["/payments/", "지급 대기함"],
+              ].map(([url, title]) => (
+                <a
+                  key={url}
+                  aria-current={path === url ? "page" : undefined}
+                  href={url}
+                >
+                  {title}
+                </a>
+              ))}
+            </nav>
+          </div>
         </header>
-        <p className="text-center p-2 text-xs bg-indigo-100 text-indigo-900">
-          {runtime.banner}
-        </p>
         {path.startsWith("/approvals/") ||
         (path.startsWith("/accounts/") && path !== "/accounts/login/") ? (
           <Portal />
         ) : (
-          <main className="max-w-6xl mx-auto px-4 py-6">
+          <main
+            className={
+              path === "/payments/" || path === "/summary/"
+                ? "max-w-6xl mx-auto px-4 py-6"
+                : "hb-home"
+            }
+          >
             {path === "/payments/" ? (
               <Queue />
             ) : path === "/summary/" ? (
