@@ -75,4 +75,4 @@
 
 ## Cloudflare Workers 데모 경로
 
-공개 주소의 /와 /index.html에서 HTTP 404를 확인했다. wrangler.demo.jsonc와 로컬 Wrangler 4.172.1에서 /와 /approvals/ 탐색은 HTML 200, 진입 JS와 CSS도 각각 올바른 콘텐츠 유형으로 200을 반환했다. 타입 검사와 14개 테스트, build, build:demo, test:browser, pack --dry-run을 통과했다. 공개 Worker의 기존 배포 원인은 미확정이며 재배포와 공개 화면 복구는 확인하지 않았다.
+공개 주소의 /와 /index.html에서 HTTP 404를 확인했다. wrangler.demo.jsonc와 로컬 Wrangler 4.172.1에서 /와 /approvals/ 탐색은 HTML 200, 진입 JS와 CSS도 각각 올바른 콘텐츠 유형으로 200을 반환했다. 타입 검사와 14개 테스트, build, build:demo, test:browser, pack --dry-run을 통과했다. 2026-12-26 데모 배포 후 공개 주소의 /와 /approvals/에서 Chrome으로 HTTP 200과 ERP 화면 렌더링을 확인했다. 이전 404의 정확한 원인과 자동 재배포는 미검증이다.

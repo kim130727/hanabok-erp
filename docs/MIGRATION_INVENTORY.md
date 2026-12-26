@@ -250,4 +250,4 @@
 
 ## Cloudflare Workers 데모 정적 파일 설정
 
-기본 패키지 빌드에 index.html이 없어 HANABOK_ARCHITECTURE.md의 미리보기 기준에 따라 wrangler.demo.jsonc에서 dist-demo를 지정했다. 로컬 Wrangler 상태는 .gitignore에서 제외한다. Wrangler는 외부 CLI로 사용하며 패키지 의존성, Firebase 앱과 호스트 계약은 그대로다. 공개 Worker의 설정과 배포는 미검증이다.
+기본 패키지 빌드에 index.html이 없어 HANABOK_ARCHITECTURE.md의 미리보기 기준에 따라 wrangler.demo.jsonc에서 dist-demo를 지정했다. 로컬 Wrangler 상태는 .gitignore에서 제외한다. Wrangler는 외부 CLI로 사용하며 패키지 의존성, Firebase 앱과 호스트 계약은 그대로다. 2026-12-26 사용자 승인 후 Wrangler 4.172.1로 dist-demo를 기존 hanabok-erp Worker에 수동 배포했다. 자동 빌드 설정은 확인하지 않았다.
