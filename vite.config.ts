@@ -45,7 +45,23 @@ function externalizeLibFonts(): Plugin {
 }
 
 export default defineConfig(({ mode }) => ({
-  plugins: [...(mode === "lib" ? [externalizeLibFonts()] : []), tailwind()],
+  resolve: { dedupe: ["exceljs"] },
+  plugins: [
+    ...(mode === "app"
+      ? [
+          {
+            name: "app-entry",
+            transformIndexHtml: {
+              order: "pre" as const,
+              handler: (html: string) =>
+                html.replace("/demo/main.tsx", "/adapters/main.tsx"),
+            },
+          },
+        ]
+      : []),
+    ...(mode === "lib" ? [externalizeLibFonts()] : []),
+    tailwind(),
+  ],
   build:
     mode === "lib"
       ? {
@@ -66,5 +82,5 @@ export default defineConfig(({ mode }) => ({
             ],
           },
         }
-      : { outDir: "dist-demo" },
+      : { outDir: mode === "app" ? "dist-app" : "dist-demo" },
 }));

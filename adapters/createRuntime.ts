@@ -1,11 +1,6 @@
 import { createDemo } from "../demo/flow";
-import {
-  createFirebaseRuntime,
-  readFirebaseConfigFromEnv,
-} from "./firebase";
-import type { BackendMode, ErpAppRuntime } from "./runtime";
-
-function createDemoRuntime(): ErpAppRuntime {
+import type { ErpAppRuntime } from "./runtime";
+export function createDemoRuntime(): ErpAppRuntime {
   const demo = createDemo();
   const previewPayments: ErpAppRuntime["payments"] = {
     queue: demo.payments.queue,
@@ -40,25 +35,4 @@ function createDemoRuntime(): ErpAppRuntime {
       },
     },
   };
-}
-
-export function resolveBackendMode(): BackendMode {
-  const env = (import.meta as ImportMeta & { env?: Record<string, string> })
-    .env;
-  return env?.VITE_BACKEND_MODE === "firebase" ? "firebase" : "demo";
-}
-
-/**
- * 기본값은 오프라인 가상 데모(`demo`)이며,
- * `VITE_BACKEND_MODE=firebase`와 `VITE_FIREBASE_API_BASE_URL`이 설정된 경우에만
- * Firebase 어댑터 런타임을 사용한다.
- */
-export function createRuntime(): ErpAppRuntime {
-  if (resolveBackendMode() === "firebase") {
-    const config = readFirebaseConfigFromEnv();
-    if (config) {
-      return createFirebaseRuntime(config);
-    }
-  }
-  return createDemoRuntime();
 }

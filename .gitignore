@@ -6,3 +6,6 @@ dist-demo/
 *.log
 playwright-report/
 test-results/
+functions/domain.mjs
+dist-app/
+.firebase/

@@ -13,10 +13,12 @@ export interface FirebaseAdapterConfig {
    * Firebase Auth ID 토큰 제공자.
    * 실제 권한 판정은 서버(Firebase Functions → 추후 Django 호스트)가 수행한다.
    */
-  getIdToken?: () => Promise<string | null>;
+  getIdToken: () => Promise<string | null>;
   /**
    * 테스트·커스텀 환경용 fetch 주입(기본값: globalThis.fetch).
    */
+  signOut?: () => Promise<void>;
+  changePassword?: (old: string, password: string) => Promise<void>;
   fetchImpl?: typeof fetch;
 }
 
@@ -24,14 +26,6 @@ function joinUrl(base: string, path: string): string {
   const cleanBase = base.replace(/\/+$/, "");
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
   return `${cleanBase}${cleanPath}`;
-}
-
-export function readFirebaseConfigFromEnv(): FirebaseAdapterConfig | null {
-  const env = (import.meta as ImportMeta & { env?: Record<string, string> })
-    .env;
-  const apiBaseUrl = env?.VITE_FIREBASE_API_BASE_URL?.trim();
-  if (!apiBaseUrl) return null;
-  return { apiBaseUrl };
 }
 
 /**
@@ -45,7 +39,8 @@ export function createFirebaseRuntime(
   config: FirebaseAdapterConfig,
 ): ErpAppRuntime {
   const fetcher = config.fetchImpl ?? globalThis.fetch;
-  const history: PaymentHistoryItem[] = [];
+  let history: PaymentHistoryItem[] = [];
+  let finance = false;
 
   const api: RequestApi = async <T>(
     path: string,
@@ -58,14 +53,34 @@ export function createFirebaseRuntime(
 
     if (method !== "GET" && method !== "HEAD") {
       if (!(init.body instanceof FormData)) {
-        headers["Content-Type"] =
-          headers["Content-Type"] || "application/json";
+        headers["Content-Type"] = headers["Content-Type"] || "application/json";
       }
     }
 
-    if (config.getIdToken) {
+    if (init.body instanceof FormData) {
+      const file = init.body.get("file");
+      if (!(file instanceof File) || file.size > 10485760)
+        throw Error("10MB 이하의 예산 파일을 선택하세요.");
+      const data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      init = {
+        ...init,
+        body: JSON.stringify({
+          name: file.name,
+          year: init.body.get("year"),
+          payload: data,
+        }),
+      };
+      headers["Content-Type"] = "application/json";
+    }
+    {
       const token = await config.getIdToken();
-      if (token) headers.Authorization = `Bearer ${token}`;
+      if (!token) throw Error("로그인이 필요합니다.");
+      headers.Authorization = `Bearer ${token}`;
     }
 
     const res = await fetcher(joinUrl(config.apiBaseUrl, path), {
@@ -73,7 +88,9 @@ export function createFirebaseRuntime(
       ...init,
       headers,
     }).catch(() => {
-      throw new Error("Firebase 백엔드 연결에 실패했습니다. 다시 시도해 주세요.");
+      throw new Error(
+        "Firebase 백엔드 연결에 실패했습니다. 다시 시도해 주세요.",
+      );
     });
 
     const contentType = res.headers.get("content-type") || "";
@@ -82,7 +99,9 @@ export function createFirebaseRuntime(
     }
 
     if (res.status >= 500) {
-      throw new Error("서버가 요청을 처리할 수 없습니다. 잠시 후 다시 시도해 주세요.");
+      throw new Error(
+        "서버가 요청을 처리할 수 없습니다. 잠시 후 다시 시도해 주세요.",
+      );
     }
 
     if (!res.ok) {
@@ -101,7 +120,18 @@ export function createFirebaseRuntime(
   };
 
   const payments: PaymentsPort = {
-    queue: (page) => api(`/api/v1/erp/payment-queue/?page=${page}`),
+    async queue(page) {
+      finance = false;
+      history = [];
+      const result = await api<
+        Awaited<ReturnType<PaymentsPort["queue"]>> & {
+          history: PaymentHistoryItem[];
+        }
+      >(`/api/v1/erp/payment-queue/?page=${page}`);
+      finance = true;
+      history = result.history ?? [];
+      return result;
+    },
     async confirm(expenseId, amount, referenceNo) {
       await api(`/api/v1/erp/expenses/${expenseId}/payments/`, {
         method: "POST",
@@ -110,22 +140,30 @@ export function createFirebaseRuntime(
     },
   };
 
-  const portal: Operation = (op, data = {}) =>
-    api(`/api/eapproval/${op}`, {
+  const portal: Operation = async <T>(op: string, data: object = {}) => {
+    if (op === "logout" && config.signOut) return (await config.signOut()) as T;
+    if (op === "password") {
+      if (!config.changePassword)
+        throw Error("비밀번호 변경을 지원하지 않습니다.");
+      const { old, password } = data as { old: string; password: string };
+      return (await config.changePassword(old, password)) as T;
+    }
+    return api<T>(`/api/eapproval/${op}`, {
       method: "POST",
       body: JSON.stringify(data),
     });
-
+  };
   return {
     mode: "firebase",
-    banner:
-      "Firebase 임시 백엔드 연동 모드 · 운영 통합 시 saenuree3 호스트로 교체",
+    banner: "Firebase · 지급 내역 기록 전용 · 실제 송금 없음",
     api,
     portal,
     payments,
     // 실제 열람·재정 권한은 백엔드(Functions → 추후 Django)가 매 요청에서 강제한다.
-    canOpen: (_payable: Payable) => true,
-    finance: () => false,
+    canOpen: (p: Payable) =>
+      (p as Payable & { can_view_document?: boolean }).can_view_document ===
+      true,
+    finance: () => finance,
     get history() {
       return history.slice();
     },

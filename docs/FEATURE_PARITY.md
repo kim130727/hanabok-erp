@@ -64,3 +64,11 @@
 5. 다음 통합 우선순위는 결재 게이트웨이 및 상신 순서 확인, 지급 대기함 계약과 격리 PostgreSQL 동시성 시험, 실제 파일 대신 대형 합성 자료 회귀 시험, 부분 이관된 입력 화면 확장이다.
 
 별도 임시 폴더에서 패키지를 오프라인 설치했다. React 18.3.1 단일 인스턴스 사용, 스타일 경로 해석, Portal·ErpWorkspace 내보내기와 PaymentQueue 서버 렌더링을 확인했다. 실제 Django 앱 설치 시험은 제외했다.
+
+## 2026-12-26 · 독립 앱 추가 검증
+
+- npm.cmd test의 타입 검사와 14개 시험, build, build:demo, test:browser, pack --dry-run을 통과했다. 앱은 Firebase와 Django 양쪽 설정으로 build:app을 통과했고 Firebase 앱에서 데모 초기 명부와 안내 문구가 검출되지 않았다.
+- tests/firestore.mjs는 Auth·Firestore 에뮬레이터에서 토큰 누락, 미등록 사용자, 클라이언트 직접 읽기 거부, 프로필을 통한 권한 상승 방지, 위원장 해제, 본인 결재 및 중복 결재 거부를 확인했다. 30만 원 상신과 승인 후 동일 참조 10만 원 동시 요청 중 1건만 저장했다. 잔액 20만 원, 초과액 거부, 완납, 예약 소진, 지급·감사 각 2건과 첨부 접근, 헌금, CSV 저장도 확인했다.
+- tests/firebase-browser.mjs는 Firebase CLI 14의 로컬 Hosting·Auth·Functions·Firestore 및 Chrome에서 로그인, 재정 권한, 가상 역할 미노출, 지급 대기함, 로그아웃을 확인했다. 설치된 CLI 13.1에서는 Node 22 설정을 읽지 못했다. 로컬 Functions는 설치된 Node 24에서 실행됐다.
+- Firebase 독립 모드에서는 위원장 임명을 staff 또는 superuser로 제한하고 지정된 결재선만 처리할 수 있다. 기존 위원장 화면의 권한 버튼은 서버에서 거부될 수 있다. 이메일 프로필 편집은 Auth 로그인 주소를 바꾸지 않는다.
+- 실제 Firebase 프로젝트, Node 22 운영 런타임, Django 세션·PostgreSQL, Office 원본 스냅샷, 대형 예산·장기 보관, 백업 복구, 비용 및 대규모 동시 접속은 검증하지 않았다. 실제 송금은 지원하지 않는다. npm 설치 시 루트 의존성 감사에서 높음 4건과 보통 1건이 보고돼 운영 전 검토가 필요하다.

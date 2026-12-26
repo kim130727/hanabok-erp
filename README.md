@@ -53,3 +53,7 @@ export async function openErp() {
 - PaymentQueue에는 PaymentsPort를 주입한다. hostPayments의 대기함 GET은 제안 단계다. 실제 지급 POST를 실행하기 전에 호스트가 목록, 권한, 중복 처리, 잠금과 감사 이력을 검증해야 한다. 실서버 연결이나 배포를 수행하지 않았다.
 
 [공통 연동 규격](docs/HANABOK_API_CONTRACTS.md) · [인수 지침](docs/HANABOK_ERP_HANDOVER.md) · [버전 정책](docs/HANABOK_VERSION_POLICY.md)
+
+## 독립 웹앱
+
+[Firebase 로컬 실행과 Django 전환](adapters/README.md)을 참고한다. `build:app`은 Firebase를 기본으로 사용하며 기존 `build:demo`는 오프라인 시연용이다.

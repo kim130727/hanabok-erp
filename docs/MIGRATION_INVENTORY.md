@@ -241,3 +241,9 @@
 |frontend/src/eapproval/api.ts|a7357b883f37b0f02ed25c7c9429aad4fec9710c49e8f4f062ca1ff65ea1fca9|
 |frontend/src/eapproval/common.tsx|7fe429452fcbb180832bee0b3a3fa27313bcea0bdfa7a587990dc68f1f7c2001|
 |frontend/src/features/erp/ErpWorkspace.tsx|928376492ce281c8190242cf965296229dfaa5e9ca6ee32f8f2ff94e37d89464|
+
+## 2026-12-26 · Firebase 단독 호스트
+
+기존 demo/flow.ts, ledger.ts, rules.ts의 업무 규칙을 functions/flow.ts, ledger.ts, rules.ts로 분리했다. 합성 명부·초기 원장·역할 전환은 demo에 남겼다. adapters/app.tsx는 공통 화면, adapters/main.tsx는 Firebase Auth 또는 Django 세션 시작점이다. functions/index.mjs와 store.mjs가 권한, 원장, 감사 저장을 맡는다. firebase.json과 firestore.rules는 전용 프로젝트 기준이다.
+
+루트 개발 의존성에 firebase, esbuild를 추가하고 서버의 firebase-admin, firebase-functions, exceljs는 functions/package-lock.json으로 별도 관리한다. 기존 contracts/v1과 원본 saenuree3는 변경하지 않았다. 문서 중심 흐름과 기존 호스트 계약을 선택 근거로 삼았다. [실행 및 미검증 범위](../adapters/README.md)와 [검증표](FEATURE_PARITY.md)를 참조한다.

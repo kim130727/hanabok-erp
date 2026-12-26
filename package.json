@@ -18,7 +18,10 @@
     "test": "npm run typecheck && tsx --test tests/hanabok.test.mjs tests/flow.test.ts",
     "build": "vite build --mode lib && tsc -p tsconfig.lib.json",
     "build:demo": "vite build",
-    "test:browser": "node tests/browser.mjs"
+    "test:browser": "node tests/browser.mjs",
+    "build:functions": "esbuild functions/flow.ts --bundle --platform=node --packages=external --format=esm --outfile=functions/domain.mjs",
+    "build:app": "vite build --mode app",
+    "test:firestore": "npm run build:functions && firebase emulators:exec --only firestore,auth --project demo-hanabok \"node --test tests/firestore.mjs\""
   },
   "peerDependencies": {
     "react": "^18.3.1",
@@ -33,6 +36,8 @@
     "@tailwindcss/vite": "4.1.13",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
+    "esbuild": "^0.28.2",
+    "firebase": "^13.5.1",
     "playwright": "1.51.1",
     "prettier": "^3.4.0",
     "tailwindcss": "4.1.13",

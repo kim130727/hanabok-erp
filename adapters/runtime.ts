@@ -2,7 +2,7 @@ import type { Payable, PaymentsPort } from "../contracts/v1/ports";
 import type { Member, Operation } from "../src/eapproval/api";
 import type { RequestApi } from "../src/workspace";
 
-export type BackendMode = "demo" | "firebase";
+export type BackendMode = "demo" | "firebase" | "django";
 
 export interface PaymentHistoryItem {
   title: string;
