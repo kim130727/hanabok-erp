@@ -23,6 +23,26 @@ try {
   const role = (n) =>
     page.locator("header select").first().selectOption(String(n));
   const wait = (t) => page.getByText(t, { exact: false }).first().waitFor();
+  async function checkPaymentHeader() {
+    const header = page.locator("header").first();
+    const colors = (locator) =>
+      locator.evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const { color, backgroundColor } = getComputedStyle(node);
+          return [color, backgroundColor];
+        }),
+      );
+    const white = "rgb(255, 255, 255)";
+    const dark = "rgb(16, 57, 41)";
+    assert.deepEqual(await colors(header), [[white, dark]]);
+    assert.deepEqual(await colors(header.locator('a[href="/payments/"]')), [
+      [white, "rgb(17, 85, 61)"],
+    ]);
+    assert.deepEqual(await colors(header.locator("select")), [
+      [dark, white],
+      [dark, white],
+    ]);
+  }
   await page.goto("http://127.0.0.1:4197/");
   await wait("700,000원");
   await page.evaluate(async () => {
@@ -51,6 +71,7 @@ try {
   );
   await page.getByLabel("서체 선택").selectOption("gothic");
   await click("지급 대기함");
+  await checkPaymentHeader();
   await click("지급 확인");
   await page.getByRole("spinbutton").fill("100000");
   await click("실제 지급 확인");
@@ -128,6 +149,7 @@ try {
   for (const link of ["지급 대기함", "전자결재", "결재함", "재정 ERP"]) {
     await click(link);
     await page.waitForTimeout(200);
+    if (link === "지급 대기함") await checkPaymentHeader();
     assert.ok(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

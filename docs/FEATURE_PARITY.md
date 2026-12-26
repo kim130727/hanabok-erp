@@ -76,3 +76,7 @@
 ## Cloudflare Workers 데모 경로
 
 공개 주소의 /와 /index.html에서 HTTP 404를 확인했다. wrangler.demo.jsonc와 로컬 Wrangler 4.172.1에서 /와 /approvals/ 탐색은 HTML 200, 진입 JS와 CSS도 각각 올바른 콘텐츠 유형으로 200을 반환했다. 타입 검사와 14개 테스트, build, build:demo, test:browser, pack --dry-run을 통과했다. 2026-12-26 데모 배포 후 공개 주소의 /와 /approvals/에서 Chrome으로 HTTP 200과 ERP 화면 렌더링을 확인했다. 이전 404의 정확한 원인과 자동 재배포는 미검증이다.
+
+## 상단 메뉴 색상 복원
+
+tests/browser.mjs에서 지급 대기함의 헤더, 현재 메뉴와 선택 상자 두 개의 계산된 색상을 데스크톱과 모바일에서 검사한다. test, build, build:demo, build:app, test:browser, pack --dry-run 통과. 공개 데모 재배포 후 Chrome에서 /payments/의 1164px 및 390px 화면을 확인했다. Firebase 로그인 후 화면과 모바일 실기기는 이번에 확인하지 않았다.

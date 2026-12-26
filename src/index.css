@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "./";
 @source "../demo";
+@source "../adapters/*.tsx";
 
 @font-face {
   font-family: "KimjungchulGothic";

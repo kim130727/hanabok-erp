@@ -251,3 +251,7 @@
 ## Cloudflare Workers 데모 정적 파일 설정
 
 기본 패키지 빌드에 index.html이 없어 HANABOK_ARCHITECTURE.md의 미리보기 기준에 따라 wrangler.demo.jsonc에서 dist-demo를 지정했다. 로컬 Wrangler 상태는 .gitignore에서 제외한다. Wrangler는 외부 CLI로 사용하며 패키지 의존성, Firebase 앱과 호스트 계약은 그대로다. 2026-12-26 사용자 승인 후 Wrangler 4.172.1로 dist-demo를 기존 hanabok-erp Worker에 수동 배포했다. 자동 빌드 설정은 확인하지 않았다.
+
+## 상단 메뉴 색상 복원
+
+src/index.css의 Tailwind 검색 범위에 adapters/*.tsx를 추가했다. 공통 헤더를 adapters/app.tsx로 이동한 뒤 누락된 배경색과 선택값 색상을 복원했다. 새 의존성이나 계약 변경은 없다. 검증 범위는 FEATURE_PARITY.md에 기록했다.
