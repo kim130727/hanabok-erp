@@ -54,6 +54,11 @@ try {
     .locator(".hb-brand img")
     .evaluate((img) => img.complete && img.naturalWidth > 0);
   assert.ok(logoLoaded, "hanabok brand logo image should load");
+  assert.equal((await page.locator(".hb-brand").innerText()).trim(), "하나복 행정");
+  assert.deepEqual(
+    await page.locator("header nav a").allInnerTexts(),
+    ["전자결재", "결재함", "재정 ERP", "지급 대기함"],
+  );
   await page.evaluate(async () => {
     await document.fonts.ready;
   });

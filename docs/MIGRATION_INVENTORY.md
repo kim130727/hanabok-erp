@@ -267,3 +267,7 @@ adapters/app.tsx의 상단 브랜드 로고를 기존 임시 SVG에서 `design/h
 ## 지출결의 섹션 열 정렬 개선
 
 `src/features/erp/ErpWorkspace.tsx`의 지출결의·전자결재 연동·지급 확인 섹션에 `.hb-finance` 컨테이너 클래스와 동일한 패딩·테두리를 적용해 상단 예산 요약(`.hb-totals`) 및 예산 관리 섹션과 좌우 열을 일치시켰다. 지출 초안 폼 그리드를 `grid-cols-1 sm:grid-cols-2 lg:grid-cols-5` 및 `col-span-full`로 정리하고 예산 금액 열에 `tabular-nums`를 적용했다. `tests/browser.mjs`에 세 섹션의 좌측 좌표와 너비 일치 검증을 추가했다. 의존성, 권한, 호스트 계약 변경은 없다. 검증 범위는 FEATURE_PARITY.md에 기록했다.
+
+## 브랜드명 변경 및 상단 메뉴 순서 재배치
+
+전 성도가 사용하는 전자결재가 재정위원 중심의 ERP보다 먼저 보이도록 `adapters/app.tsx`의 상단 메뉴 순서를 `전자결재 → 결재함 → 재정 ERP → 지급 대기함`으로 변경하고, 상단 브랜드명과 `index.html` 문서 제목을 `하나복 행정`으로 변경했다. 기존 라우트 경로(`/`, `/summary/`, `/approvals/docs/`, `/payments/`)와 권한·호스트 계약은 유지했다. `tests/browser.mjs`에 브랜드명과 메뉴 순서 검증을 추가했다. 검증 범위는 FEATURE_PARITY.md에 기록했다.

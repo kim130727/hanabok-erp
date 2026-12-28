@@ -92,3 +92,7 @@ tests/browser.mjs에서 지급 대기함의 헤더, 현재 메뉴와 선택 상�
 ## 지출결의 섹션 열 정렬 개선
 
 로컬 `npm.cmd test`(타입 검사와 14개 테스트), `npm.cmd run build`, `npm.cmd run build:demo`, `npm.cmd run build:app`, `npm.cmd run test:browser`, `npm.cmd pack --dry-run` 통과. `tests/browser.mjs`에서 `.hb-totals`와 두 `.hb-finance` 섹션(예산 관리, 지출결의)의 좌측 위치와 너비 일치를 확인했고, 1440px 전체 페이지 스크린샷으로 상·하단 카드 열 정렬을 확인했다. 실제 Firebase 로그인 화면, 외부 소비 앱, 모바일 실기기와 운영 배포는 미검증이다.
+
+## 브랜드명 변경 및 상단 메뉴 순서 재배치
+
+로컬 `npm.cmd test`(타입 검사와 14개 테스트), `npm.cmd run build`, `npm.cmd run build:demo`, `npm.cmd run build:app`, `npm.cmd run test:browser`, `npm.cmd pack --dry-run` 통과. `tests/browser.mjs`에서 상단 브랜드명(`하나복 행정`)과 메뉴 순서(`전자결재`, `결재함`, `재정 ERP`, `지급 대기함`) 및 모바일 가로 넘침 부재를 확인했다. 실제 Firebase 로그인 화면, 외부 소비 앱, 모바일 실기기와 운영 배포는 미검증이다.

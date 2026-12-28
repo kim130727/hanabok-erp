@@ -182,13 +182,13 @@ export function mount(runtime: ErpAppRuntime) {
                 aria-hidden="true"
                 className="hb-brand-logo"
               />
-              하나복 ERP
+              하나복 행정
             </a>
             <nav aria-label="주요 업무">
               {[
-                ["/", "재정 ERP"],
                 ["/summary/", "전자결재"],
                 ["/approvals/docs/", "결재함"],
+                ["/", "재정 ERP"],
                 ["/payments/", "지급 대기함"],
               ].map(([url, title]) => (
                 <a
