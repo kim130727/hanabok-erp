@@ -84,3 +84,7 @@ tests/browser.mjs에서 지급 대기함의 헤더, 현재 메뉴와 선택 상�
 ## 하나복 시안 기반 재정 화면
 
 로컬 npm.cmd test(타입 검사와 14개 테스트), build, build:demo, build:app, test:browser, pack --dry-run 통과. tests/browser.mjs에서 예산 요약 5개와 가용 예산, 현재 메뉴와 헤더 색상, 김정철 고딕 로드와 명조 전환을 확인했다. Chrome 데모 재정 화면을 320·390·768·1242px에서 검사해 문서 가로 넘침이 없음을 확인했다. 라이브러리 빌드 도중 임시 경로 경고가 나오지만 최종 dist/style.css의 서체 경로 9개가 실제 파일과 일치하고 패키지에도 포함된다. ExcelJS 번들 크기 경고는 남아 있다. 실제 호스트 로그인, 외부 소비 앱과 모바일 실기기는 미검증이며 배포하지 않았다.
+
+## 하나복 공식 로고 적용
+
+로컬 `npm.cmd test`(타입 검사와 14개 테스트), `npm.cmd run build`, `npm.cmd run build:demo`, `npm.cmd run build:app`, `npm.cmd run test:browser`, `npm.cmd pack --dry-run` 통과. `tests/browser.mjs`에서 `.hb-brand img` 로고 이미지 로드 완료(`complete && naturalWidth > 0`)를 확인했고, 데스크톱(1280px)과 모바일(390px) 스크린샷으로 상단 헤더 로고 렌더링과 넘침 없음을 확인했다. 실제 Firebase 로그인 화면, 외부 소비 앱, 모바일 실기기와 운영 배포는 미검증이다.

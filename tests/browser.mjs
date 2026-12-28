@@ -50,6 +50,10 @@ try {
   }
   await page.goto("http://127.0.0.1:4197/");
   await wait("700,000원");
+  const logoLoaded = await page
+    .locator(".hb-brand img")
+    .evaluate((img) => img.complete && img.naturalWidth > 0);
+  assert.ok(logoLoaded, "hanabok brand logo image should load");
   await page.evaluate(async () => {
     await document.fonts.ready;
   });

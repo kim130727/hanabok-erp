@@ -259,3 +259,7 @@ src/index.css의 Tailwind 검색 범위에 adapters/*.tsx를 추가했다. 공�
 ## 하나복 시안 기반 재정 화면
 
 design/hanabok_design.png를 참고해 adapters/app.tsx의 공통 메뉴와 환경 안내를 두 줄로 분리했다. src/features/erp/ErpWorkspace.tsx와 src/index.css에 예산 버전 배너, 수입·지출·가용 예산 카드와 예약·집행 요약을 적용했다. 시안의 홍보 영역을 업무 정보로 구성하고 문양은 SVG와 CSS로 작성했다. 기존 김정철 고딕 기본값과 서체 선택을 유지했다. 라이브러리 CSS 생성 후 서체 경로가 바뀌도록 vite.config.ts의 번들 처리 순서를 수정했다. UI UX Pro Max는 로컬 디자인 검토용으로 사용했다. 의존성, 권한, 호스트 계약 변경은 없다. 검증 범위는 FEATURE_PARITY.md에 기록했다.
+
+## 하나복 공식 로고 적용
+
+adapters/app.tsx의 상단 브랜드 로고를 기존 임시 SVG에서 `design/hanabok logo.jpg` 이미지로 교체하고, `src/index.css`에 `.hb-brand-logo` 반응형 크기 규칙(데스크톱 54px, 모바일 46px)을 추가했다. `tests/browser.mjs`에 브랜드 로고 이미지 로드 검증을 추가했다. 새 의존성, 권한, 호스트 계약 변경은 없으며 라이브러리 번들(`dist/`)에는 어댑터 전용 이미지를 포함하지 않는다. 검증 범위는 FEATURE_PARITY.md에 기록했다.

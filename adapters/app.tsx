@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
+import hanabokLogo from "../design/hanabok logo.jpg";
 import type { ErpAppRuntime } from "./runtime";
 import {
   ErpWorkspace,
@@ -175,27 +176,12 @@ export function mount(runtime: ErpAppRuntime) {
           </div>
           <div className="hb-menu">
             <a href="/" className="hb-brand">
-              <svg
+              <img
+                src={hanabokLogo}
+                alt=""
                 aria-hidden="true"
-                width="54"
-                height="46"
-                viewBox="0 0 54 46"
-                fill="none"
-              >
-                <path
-                  fill="#205aa1"
-                  d="M8 38C-5 10 29 -7 47 9C26 0 3 16 8 38Z"
-                />
-                <path
-                  fill="#36ac96"
-                  d="M12 39C1 18 29 -2 52 19C30 7 9 19 12 39Z"
-                />
-                <path
-                  fill="#e6b442"
-                  d="M25 36C10 17 34 8 49 22C34 14 17 21 25 36Z"
-                />
-                <path fill="#506d39" d="M1 35Q15 44 39 33Q18 50 1 35Z" />
-              </svg>
+                className="hb-brand-logo"
+              />
               하나복 ERP
             </a>
             <nav aria-label="주요 업무">
