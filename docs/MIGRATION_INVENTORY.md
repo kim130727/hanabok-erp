@@ -263,3 +263,7 @@ design/hanabok_design.png를 참고해 adapters/app.tsx의 공통 메뉴와 환�
 ## 하나복 공식 로고 적용
 
 adapters/app.tsx의 상단 브랜드 로고를 기존 임시 SVG에서 `design/hanabok logo.jpg` 이미지로 교체하고, `src/index.css`에 `.hb-brand-logo` 반응형 크기 규칙(데스크톱 54px, 모바일 46px)을 추가했다. `tests/browser.mjs`에 브랜드 로고 이미지 로드 검증을 추가했다. 새 의존성, 권한, 호스트 계약 변경은 없으며 라이브러리 번들(`dist/`)에는 어댑터 전용 이미지를 포함하지 않는다. 검증 범위는 FEATURE_PARITY.md에 기록했다.
+
+## 지출결의 섹션 열 정렬 개선
+
+`src/features/erp/ErpWorkspace.tsx`의 지출결의·전자결재 연동·지급 확인 섹션에 `.hb-finance` 컨테이너 클래스와 동일한 패딩·테두리를 적용해 상단 예산 요약(`.hb-totals`) 및 예산 관리 섹션과 좌우 열을 일치시켰다. 지출 초안 폼 그리드를 `grid-cols-1 sm:grid-cols-2 lg:grid-cols-5` 및 `col-span-full`로 정리하고 예산 금액 열에 `tabular-nums`를 적용했다. `tests/browser.mjs`에 세 섹션의 좌측 좌표와 너비 일치 검증을 추가했다. 의존성, 권한, 호스트 계약 변경은 없다. 검증 범위는 FEATURE_PARITY.md에 기록했다.

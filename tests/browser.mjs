@@ -62,6 +62,17 @@ try {
     await page.locator(".hb-totals dd").nth(2).innerText(),
     "700,000원",
   );
+  const sectionWidths = await page
+    .locator(".hb-totals, .hb-finance")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const rect = node.getBoundingClientRect();
+        return [Math.round(rect.left), Math.round(rect.width)];
+      }),
+    );
+  assert.equal(sectionWidths.length, 3);
+  assert.deepEqual(sectionWidths[1], sectionWidths[0]);
+  assert.deepEqual(sectionWidths[2], sectionWidths[0]);
   const initialFont = await page.evaluate(
     () => getComputedStyle(document.body).fontFamily,
   );
