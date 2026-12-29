@@ -263,3 +263,22 @@ design/hanabok_design.png를 참고해 adapters/app.tsx의 공통 메뉴와 환�
 ## 2026-12-26 Cloudflare 데모 배포
 
 사용자 승인 후 Workers 설정을 새로고침해 kim130727/hanabok-erp의 main 조회와 기존 저장값 npm run build:demo 및 npx wrangler deploy --config wrangler.demo.jsonc를 확인했다. Git 연결 경고가 사라져 연결을 끊거나 명령을 덮어쓰지 않았다. 원격 main과 일치하는 1463c3c의 dist-demo를 Wrangler 4.172.1로 수동 배포했다. 버전은 26081274-2db3-4f40-b594-50b04cf38da7이다. 의존성, 운영 앱, 계약 변경은 없다.
+
+## 하나복 공식 로고 적용
+
+adapters/app.tsx의 상단 브랜드 로고를 기존 임시 SVG에서 `design/hanabok logo.jpg` 이미지로 교체하고, `src/index.css`에 `.hb-brand-logo` 반응형 크기 규칙(데스크톱 54px, 모바일 46px)을 추가했다. `tests/browser.mjs`에 브랜드 로고 이미지 로드 검증을 추가했다. 새 의존성, 권한, 호스트 계약 변경은 없으며 라이브러리 번들(`dist/`)에는 어댑터 전용 이미지를 포함하지 않는다. 검증 범위는 FEATURE_PARITY.md에 기록했다.
+
+## 지출결의 섹션 열 정렬 개선
+
+`src/features/erp/ErpWorkspace.tsx`의 지출결의·전자결재 연동·지급 확인 섹션에 `.hb-finance` 컨테이너 클래스와 동일한 패딩·테두리를 적용해 상단 예산 요약(`.hb-totals`) 및 예산 관리 섹션과 좌우 열을 일치시켰다. 지출 초안 폼 그리드를 `grid-cols-1 sm:grid-cols-2 lg:grid-cols-5` 및 `col-span-full`로 정리하고 예산 금액 열에 `tabular-nums`를 적용했다. `tests/browser.mjs`에 세 섹션의 좌측 좌표와 너비 일치 검증을 추가했다. 의존성, 권한, 호스트 계약 변경은 없다. 검증 범위는 FEATURE_PARITY.md에 기록했다.
+
+## 브랜드명 변경 및 상단 메뉴 순서 재배치
+
+전 성도가 사용하는 전자결재가 재정위원 중심의 ERP보다 먼저 보이도록 `adapters/app.tsx`의 상단 메뉴 순서를 `전자결재 → 결재함 → 재정 ERP → 지급 대기함`으로 변경하고, 상단 브랜드명과 `index.html` 문서 제목을 `하나복 행정`으로 변경했다. 기존 라우트 경로(`/`, `/summary/`, `/approvals/docs/`, `/payments/`)와 권한·호스트 계약은 유지했다. `tests/browser.mjs`에 브랜드명과 메뉴 순서 검증을 추가했다. 검증 범위는 FEATURE_PARITY.md에 기록했다.
+
+## 2026-12-29 · ERP 웹 패키지 자동 출시
+
+- 기존 업무 기능을 호스트 포트로 제공한다. 새누리3의 인증·권한·DB를 사용하며 제품에서 DB를 이관하거나 배포하지 않는다.
+- CI와 안정 태그 출시, 계약 대조, 소비자용 패키지 생성과 호스트 알림을 추가했다. 배포본에는 dist와 소비자용 메타데이터 및 문서만 담는다.
+- 로컬에서 npm test 14건, 자동화 테스트 8건, 타입 계약 검사, 라이브러리와 데모 빌드, 미리보기 패키지 생성을 확인했다. ERP 브라우저 시험도 통과했다.
+- 원격 태그 게시, GitHub App 알림, 실데이터 연동은 시험하지 않았다.

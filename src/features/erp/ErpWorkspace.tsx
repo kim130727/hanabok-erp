@@ -800,16 +800,16 @@ export default function ErpWorkspace({
                         <td className="py-2 pr-3 font-medium text-slate-900">
                           {line.item_name}
                         </td>
-                        <td className="py-2 pr-3 text-right">
+                        <td className="py-2 pr-3 text-right tabular-nums">
                           {fmtWon(line.amount)}
                         </td>
-                        <td className="py-2 pr-3 text-right text-amber-700">
+                        <td className="py-2 pr-3 text-right tabular-nums text-amber-700">
                           {fmtWon(line.reserved_amount)}
                         </td>
-                        <td className="py-2 pr-3 text-right text-indigo-700">
+                        <td className="py-2 pr-3 text-right tabular-nums text-indigo-700">
                           {fmtWon(line.executed_amount)}
                         </td>
-                        <td className="py-2 text-right font-semibold text-emerald-700">
+                        <td className="py-2 text-right tabular-nums font-semibold text-emerald-700">
                           {fmtWon(line.available_amount)}
                         </td>
                       </tr>
@@ -822,7 +822,7 @@ export default function ErpWorkspace({
         )}
       </section>
 
-      <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+      <section className="hb-finance bg-white border border-slate-200 p-4 sm:p-6 space-y-4">
         <h2 id="expense" className="text-lg font-bold">
           지출결의 · 전자결재 연동 · 지급 확인
         </h2>
@@ -833,7 +833,7 @@ export default function ErpWorkspace({
             currentVersion.status === "APPROVED") && (
             <form
               onSubmit={handleCreateExpense}
-              className="p-4 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-5 gap-3"
+              className="p-4 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
             >
               <input
                 required
@@ -877,7 +877,7 @@ export default function ErpWorkspace({
               >
                 <Plus className="w-4 h-4" /> 지출 초안 작성
               </button>
-              <div className="sm:col-span-5 flex flex-wrap items-center gap-3">
+              <div className="col-span-full flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   className="text-indigo-700 font-bold"

@@ -50,6 +50,15 @@ try {
   }
   await page.goto("http://127.0.0.1:4197/");
   await wait("700,000원");
+  const logoLoaded = await page
+    .locator(".hb-brand img")
+    .evaluate((img) => img.complete && img.naturalWidth > 0);
+  assert.ok(logoLoaded, "hanabok brand logo image should load");
+  assert.equal((await page.locator(".hb-brand").innerText()).trim(), "하나복 행정");
+  assert.deepEqual(
+    await page.locator("header nav a").allInnerTexts(),
+    ["전자결재", "결재함", "재정 ERP", "지급 대기함"],
+  );
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
@@ -58,6 +67,17 @@ try {
     await page.locator(".hb-totals dd").nth(2).innerText(),
     "700,000원",
   );
+  const sectionWidths = await page
+    .locator(".hb-totals, .hb-finance")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const rect = node.getBoundingClientRect();
+        return [Math.round(rect.left), Math.round(rect.width)];
+      }),
+    );
+  assert.equal(sectionWidths.length, 3);
+  assert.deepEqual(sectionWidths[1], sectionWidths[0]);
+  assert.deepEqual(sectionWidths[2], sectionWidths[0]);
   const initialFont = await page.evaluate(
     () => getComputedStyle(document.body).fontFamily,
   );

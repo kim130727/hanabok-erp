@@ -88,3 +88,22 @@ tests/browser.mjs에서 지급 대기함의 헤더, 현재 메뉴와 선택 상�
 ## 2026-12-26 공개 데모 확인
 
 1463c3c의 별도 작업 폴더에서 npm ci, test 14건, build, build:demo, test:browser, pack --dry-run 및 Wrangler 배포 사전 검사를 통과했다. 공개 데모에서 Chrome으로 / 경로의 1242px·390px 화면과 /payments/의 390px 화면을 확인했다. HTTP 200, 최신 JS, 김정철 고딕 로드, 가로 넘침 없음과 페이지 예외 없음을 확인했다. 이번 배포는 수동이며 새 GitHub 푸시에 따른 자동 빌드와 배포는 미검증이다.
+
+## 하나복 공식 로고 적용
+
+로컬 `npm.cmd test`(타입 검사와 14개 테스트), `npm.cmd run build`, `npm.cmd run build:demo`, `npm.cmd run build:app`, `npm.cmd run test:browser`, `npm.cmd pack --dry-run` 통과. `tests/browser.mjs`에서 `.hb-brand img` 로고 이미지 로드 완료(`complete && naturalWidth > 0`)를 확인했고, 데스크톱(1280px)과 모바일(390px) 스크린샷으로 상단 헤더 로고 렌더링과 넘침 없음을 확인했다. 실제 Firebase 로그인 화면, 외부 소비 앱, 모바일 실기기와 운영 배포는 미검증이다.
+
+## 지출결의 섹션 열 정렬 개선
+
+로컬 `npm.cmd test`(타입 검사와 14개 테스트), `npm.cmd run build`, `npm.cmd run build:demo`, `npm.cmd run build:app`, `npm.cmd run test:browser`, `npm.cmd pack --dry-run` 통과. `tests/browser.mjs`에서 `.hb-totals`와 두 `.hb-finance` 섹션(예산 관리, 지출결의)의 좌측 위치와 너비 일치를 확인했고, 1440px 전체 페이지 스크린샷으로 상·하단 카드 열 정렬을 확인했다. 실제 Firebase 로그인 화면, 외부 소비 앱, 모바일 실기기와 운영 배포는 미검증이다.
+
+## 브랜드명 변경 및 상단 메뉴 순서 재배치
+
+로컬 `npm.cmd test`(타입 검사와 14개 테스트), `npm.cmd run build`, `npm.cmd run build:demo`, `npm.cmd run build:app`, `npm.cmd run test:browser`, `npm.cmd pack --dry-run` 통과. `tests/browser.mjs`에서 상단 브랜드명(`하나복 행정`)과 메뉴 순서(`전자결재`, `결재함`, `재정 ERP`, `지급 대기함`) 및 모바일 가로 넘침 부재를 확인했다. 실제 Firebase 로그인 화면, 외부 소비 앱, 모바일 실기기와 운영 배포는 미검증이다.
+
+## 2026-12-29 · ERP 웹 패키지 자동 출시
+
+- 기존 업무 기능을 호스트 포트로 제공한다. 새누리3의 인증·권한·DB를 사용하며 제품에서 DB를 이관하거나 배포하지 않는다.
+- CI와 안정 태그 출시, 계약 대조, 소비자용 패키지 생성과 호스트 알림을 추가했다. 배포본에는 dist와 소비자용 메타데이터 및 문서만 담는다.
+- 로컬에서 npm test 14건, 자동화 테스트 8건, 타입 계약 검사, 라이브러리와 데모 빌드, 미리보기 패키지 생성을 확인했다. ERP 브라우저 시험도 통과했다.
+- 원격 태그 게시, GitHub App 알림, 실데이터 연동은 시험하지 않았다.

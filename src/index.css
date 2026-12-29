@@ -217,9 +217,15 @@
   align-items: center;
 }
 .hb-brand {
-  gap: 8px;
+  gap: 10px;
   font-size: 21px;
   font-weight: 700;
+}
+.hb-brand-logo {
+  height: 54px;
+  width: auto;
+  object-fit: contain;
+  display: block;
 }
 .hb-menu nav {
   gap: clamp(16px, 4vw, 64px);
@@ -359,6 +365,9 @@
   .hb-utility p,
   .hb-brand {
     margin-right: 0;
+  }
+  .hb-brand-logo {
+    height: 46px;
   }
   .hb-utility p {
     width: 100%;
