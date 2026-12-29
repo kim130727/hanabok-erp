@@ -84,3 +84,7 @@ tests/browser.mjs에서 지급 대기함의 헤더, 현재 메뉴와 선택 상�
 ## 하나복 시안 기반 재정 화면
 
 로컬 npm.cmd test(타입 검사와 14개 테스트), build, build:demo, build:app, test:browser, pack --dry-run 통과. tests/browser.mjs에서 예산 요약 5개와 가용 예산, 현재 메뉴와 헤더 색상, 김정철 고딕 로드와 명조 전환을 확인했다. Chrome 데모 재정 화면을 320·390·768·1242px에서 검사해 문서 가로 넘침이 없음을 확인했다. 라이브러리 빌드 도중 임시 경로 경고가 나오지만 최종 dist/style.css의 서체 경로 9개가 실제 파일과 일치하고 패키지에도 포함된다. ExcelJS 번들 크기 경고는 남아 있다. 실제 호스트 로그인, 외부 소비 앱과 모바일 실기기는 미검증이며 배포하지 않았다.
+
+## 2026-12-26 공개 데모 확인
+
+1463c3c의 별도 작업 폴더에서 npm ci, test 14건, build, build:demo, test:browser, pack --dry-run 및 Wrangler 배포 사전 검사를 통과했다. 공개 데모에서 Chrome으로 / 경로의 1242px·390px 화면과 /payments/의 390px 화면을 확인했다. HTTP 200, 최신 JS, 김정철 고딕 로드, 가로 넘침 없음과 페이지 예외 없음을 확인했다. 이번 배포는 수동이며 새 GitHub 푸시에 따른 자동 빌드와 배포는 미검증이다.

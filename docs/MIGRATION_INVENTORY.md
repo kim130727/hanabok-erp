@@ -259,3 +259,7 @@ src/index.css의 Tailwind 검색 범위에 adapters/*.tsx를 추가했다. 공�
 ## 하나복 시안 기반 재정 화면
 
 design/hanabok_design.png를 참고해 adapters/app.tsx의 공통 메뉴와 환경 안내를 두 줄로 분리했다. src/features/erp/ErpWorkspace.tsx와 src/index.css에 예산 버전 배너, 수입·지출·가용 예산 카드와 예약·집행 요약을 적용했다. 시안의 홍보 영역을 업무 정보로 구성하고 문양은 SVG와 CSS로 작성했다. 기존 김정철 고딕 기본값과 서체 선택을 유지했다. 라이브러리 CSS 생성 후 서체 경로가 바뀌도록 vite.config.ts의 번들 처리 순서를 수정했다. UI UX Pro Max는 로컬 디자인 검토용으로 사용했다. 의존성, 권한, 호스트 계약 변경은 없다. 검증 범위는 FEATURE_PARITY.md에 기록했다.
+
+## 2026-12-26 Cloudflare 데모 배포
+
+사용자 승인 후 Workers 설정을 새로고침해 kim130727/hanabok-erp의 main 조회와 기존 저장값 npm run build:demo 및 npx wrangler deploy --config wrangler.demo.jsonc를 확인했다. Git 연결 경고가 사라져 연결을 끊거나 명령을 덮어쓰지 않았다. 원격 main과 일치하는 1463c3c의 dist-demo를 Wrangler 4.172.1로 수동 배포했다. 버전은 26081274-2db3-4f40-b594-50b04cf38da7이다. 의존성, 운영 앱, 계약 변경은 없다.
