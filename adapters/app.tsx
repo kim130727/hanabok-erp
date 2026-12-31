@@ -218,7 +218,7 @@ export function mount(runtime: ErpAppRuntime) {
             ) : path === "/summary/" ? (
               <ApprovalDashboard api={runtime.portal} />
             ) : (
-              <ErpWorkspace apiRequest={runtime.api} />
+              <ErpWorkspace apiRequest={runtime.api} paymentsPort={runtime.payments} />
             )}
           </main>
         )}
