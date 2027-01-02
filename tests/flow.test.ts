@@ -1,3 +1,4 @@
+import { approvalId, checkDraft, checkExpenseAction } from "../src/erpReceipt";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createDemo } from "../demo/flow";
@@ -362,4 +363,54 @@ test("firebase adapter follows contracts/v1 paths, bearer auth, and excludes rol
       body: "{}",
     },
   ]);
+});
+
+test("H02: won line totals, inconsistent inputs and exact expense routes", async () => {
+  const d = fixture();
+  const body = { title:"H02", budget_version_id:1, lines:[
+    {budget_line_id:1,amount:"20만원",memo:""},
+    {budget_line_id:1,amount:"150,000원",memo:""},
+  ] };
+  const before = (await d.get("expenses")).expenses;
+  const result = await d.post("expenses", body);
+  checkDraft(result,350000,before.map((e:{id:number})=>e.id));
+  const expense = result.expenses[0];
+  assert.equal(expense.total_amount,350000);
+  assert.deepEqual(expense.lines.map((l:{amount:number})=>l.amount),[200000,150000]);
+  for (const lines of [[],[{}],[{amount:"15,00"}],[{amount:0}]]) {
+    await assert.rejects(d.post("expenses",{...body,lines}));
+  }
+  await assert.rejects(d.post("expenses",{...body,total_amount:5}));
+  for (const path of ["expenses/999/payments","expenses/31/x/payments","expenses/31/other"]) {
+    await assert.rejects(d.post(path,{amount:10,reference_no:"h02"}));
+  }
+  assert.equal((await d.get("expenses")).expenses.length,before.length+1);
+  const pay = () => d.post("expenses/31/payments",{amount:300000,reference_no:"h02"});
+  const receipt = await pay();
+  await checkExpenseAction(async () => { throw Error("unexpected fallback"); },receipt,31,
+    {amount:300000,reference:"h02",paidBefore:0});
+  await assert.rejects(pay());
+  assert.equal((await d.get("expenses")).expenses.length,before.length+1);
+});
+
+test("H02: approval needs a document, legacy submit must be verifiable", async () => {
+  for (const result of [{}, {ok:true}, {id:0}, {status:"UNSUPPORTED",id:1}, {id:1,ok:false}]) {
+    assert.throws(() => approvalId(result,true));
+  }
+  assert.equal(approvalId({approval_document:{id:9}}),9);
+  const d = fixture();
+  d.switchUser(1);
+  const body = {title:"H02",content:"test",APPROVE:[3],CONSULT:[],RECEIVE:[],request_id:"h02"};
+  const draft = await d.portal<any>("draft",body);
+  assert.equal(approvalId(await d.portal<any>("draft",body),true),draft.id);
+  const id = (await d.post("expenses",{ title:"H02",budget_version_id:1,
+    lines:[{budget_line_id:1,amount:5000,memo:""}] })).expenses[0].id;
+  const submit = () => d.post("expenses/"+id+"/submit",{approver_ids:[3],consultant_ids:[],receiver_ids:[]});
+  const lookup = async () => d.get("expenses");
+  await assert.rejects(checkExpenseAction(lookup,{},id));
+  const response = await submit();
+  assert.ok(approvalId(response)>0);
+  await checkExpenseAction(lookup,{},id);
+  await assert.rejects(submit());
+  await assert.rejects(checkExpenseAction(lookup,{status:"UNSUPPORTED"},id));
 });

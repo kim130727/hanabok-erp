@@ -14,6 +14,7 @@ try {
   page = await browser.newPage();
   const errors = [];
   page.setDefaultTimeout(5000);
+  page.setDefaultNavigationTimeout(30000);
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("request", (r) => {
     if (r.url().includes("/api/") || r.url().startsWith("https:"))
@@ -136,7 +137,10 @@ try {
   await click("새 지출결의서");
   await page.getByPlaceholder("지출 건명 *").fill("교육비 검증");
   await page.locator("form select").last().selectOption("1");
-  await page.locator("form input[type=number]").last().fill("50000");
+  const amount = page.getByPlaceholder("신청 금액(원) *");
+  await amount.fill("20,000원");
+  await click("+ 다른 과목 배분");
+  await amount.fill("3만원");
   await click("지출 초안 작성");
   await click("결재 상신 및 예산 예약");
   await page

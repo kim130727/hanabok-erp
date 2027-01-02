@@ -1,3 +1,4 @@
+import { expenseAmounts } from "../src/expenseAmounts";
 import { status } from "../src/eapproval/api";
 import type { Detail, Member, Role, Operation } from "../src/eapproval/api";
 import type { Payable, PaymentsPort } from "../contracts/v1/ports";
@@ -528,12 +529,9 @@ export function createWorkflow(
       } as T;
     if (path === "expenses/") {
       if (init?.method === "POST") {
-        check(body.title.trim() && body.lines.length);
-        let total = 0;
-        for (const l of body.lines) {
-          book.validate(body.budget_version_id, l.budget_line_id);
-          total += money(l.amount);
-        }
+        check(typeof body.title === "string" && body.title.trim() && Array.isArray(body.lines));
+        const { total, lines } = expenseAmounts(body);
+        for (const l of lines) book.validate(body.budget_version_id, l.budget_line_id);
         money(total);
         expenses.unshift({
           id: ++state.seq,
@@ -542,7 +540,7 @@ export function createWorkflow(
           budgetVersion: body.budget_version_id,
           description: String(body.description ?? ""),
           owner: actor().id,
-          lines: body.lines,
+          lines,
           approval_document_id: null,
           total_amount: total,
           paid_amount: 0,
@@ -565,15 +563,15 @@ export function createWorkflow(
       } as T;
     }
     if (path.startsWith("expenses/")) {
-      if (path.endsWith("payments/"))
+      check(init?.method === "POST" && /^expenses\/[1-9]\d*\/(payments|submit)\/$/.test(path), "지원되지 않는 요청");
+      const expense = expenses.find(e => e.id === id);
+      check(expense, "지출 대상을 찾을 수 없습니다.");
+      if (path.endsWith("payments/")) {
         await payments.confirm(id, body.amount, body.reference_no);
-      else if (path.endsWith("submit/"))
-        submitExpense(
-          expenses.find((e) => e.id === id)!,
-          body,
-        );
-      else throw Error("지원되지 않는 요청");
-      return {} as T;
+        return { expense, payment: history[0] } as T;
+      }
+      submitExpense(expense, body);
+      return { approval_document_id: expense.approval_document_id } as T;
     }
     return (await book.handle(
       url,

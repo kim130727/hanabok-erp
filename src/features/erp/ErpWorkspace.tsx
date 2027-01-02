@@ -1,3 +1,5 @@
+import { won, expenseAmounts } from "../../expenseAmounts";
+import { checkDraft, checkExpenseAction } from "../../erpReceipt";
 import { ApprovalSubmitModal } from "../../components/ApprovalSubmitModal";
 import { PaymentQueue } from "../../PaymentQueue";
 import type { PaymentsPort } from "../../../contracts/v1/ports";
@@ -294,9 +296,13 @@ export default function ErpWorkspace({
     }
   }
 
+  const [creating, setCreating] = useState(false);
+  let entered = 0;
+  try { entered = won(expAmount); } catch { /* Show errors on submit. */ }
+
   async function handleCreateExpense(e: React.FormEvent) {
     e.preventDefault();
-    if (!currentVersion || !expLineId) return;
+    if (creating || !currentVersion || !expLineId) return;
     const department = expenseLines.find(
       (l) => l.id === Number(expLineId),
     )?.department_id;
@@ -313,24 +319,18 @@ export default function ErpWorkspace({
     setError("");
     setNotice("");
     try {
-      await apiRequest("/api/v1/erp/expenses/", {
+      setCreating(true);
+      const { lines, total } = expenseAmounts({
+        lines: [...allocations, { budget_line_id: Number(expLineId), amount: expAmount, memo: expMemo }],
+      });
+      const result = await apiRequest<Parameters<typeof checkDraft>[0]>("/api/v1/erp/expenses/", {
         method: "POST",
         body: JSON.stringify({
-          budget_version_id: currentVersion.id,
-          title: expTitle,
-          department_id: expenseLines.find((l) => l.id === Number(expLineId))
-            ?.department_id,
-          description: expMemo,
-          lines: [
-            ...allocations,
-            {
-              budget_line_id: Number(expLineId),
-              amount: Number(expAmount),
-              memo: expMemo,
-            },
-          ],
+          budget_version_id: currentVersion.id, title: expTitle,
+          department_id: department, description: expMemo, lines,
         }),
       });
+      checkDraft(result, total, expenses.map(e => e.id));
       allocate([]);
       setExpTitle("");
       setExpAmount("");
@@ -341,6 +341,8 @@ export default function ErpWorkspace({
       setError(
         err instanceof Error ? err.message : "지출 신청 작성에 실패했습니다.",
       );
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -368,12 +370,16 @@ export default function ErpWorkspace({
     setError("");
     setNotice("");
     try {
-      await apiRequest(`/api/v1/erp/expenses/${expense.id}/payments/`, {
+      const result = await apiRequest<Parameters<typeof checkExpenseAction>[1]>(`/api/v1/erp/expenses/${expense.id}/payments/`, {
         method: "POST",
         body: JSON.stringify({
           amount: expense.remaining_amount,
           reference_no: references.get(expense.id),
         }),
+      });
+      await checkExpenseAction(apiRequest, result, expense.id, {
+        amount: expense.remaining_amount, paidBefore: expense.paid_amount,
+        reference: references.get(expense.id)!,
       });
       references.delete(expense.id);
       setNotice(
@@ -877,8 +883,8 @@ export default function ErpWorkspace({
               </select>
               <input
                 required
-                type="number"
-                min={1}
+                type="text"
+                inputMode="numeric"
                 value={expAmount}
                 onChange={(e) => setExpAmount(e.target.value)}
                 placeholder="신청 금액(원) *"
@@ -891,6 +897,7 @@ export default function ErpWorkspace({
                 className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
               />
               <button
+                disabled={creating}
                 type="submit"
                 className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700"
               >
@@ -902,15 +909,14 @@ export default function ErpWorkspace({
                   className="text-indigo-700 font-bold"
                   disabled={
                     !expLineId ||
-                    !Number.isSafeInteger(+expAmount) ||
-                    +expAmount <= 0
+                    !entered || creating
                   }
                   onClick={() => {
                     allocate([
                       ...allocations,
                       {
                         budget_line_id: +expLineId,
-                        amount: +expAmount,
+                        amount: entered,
                         memo: expMemo,
                       },
                     ]);
@@ -940,7 +946,7 @@ export default function ErpWorkspace({
                   <b>
                     합계{" "}
                     {fmtWon(
-                      allocations.reduce((n, l) => n + l.amount, +expAmount),
+                      allocations.reduce((n, l) => n + l.amount, entered),
                     )}
                   </b>
                 )}
