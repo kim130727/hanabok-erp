@@ -1,5 +1,7 @@
 # Cloudflare Workers와 Render Django 연동
 
+> 이관 당시의 참고 자료입니다. 현재 적용 범위는 [기술 문서 목록](../README.md)에서 확인하세요.
+
 홈페이지는 https://saenuree3.kim130727.workers.dev 에서 제공한다. `frontend/worker/django.mjs`는 API, 회원, 전자결재, 관리자, 정적 파일 및 미디어 요청을 https://saenuree3.onrender.com 으로 전달한다. 정적 프론트엔드는 Workers의 ASSETS 바인딩으로 제공한다. 루트와 frontend의 Wrangler 설정은 같은 Worker를 가리킨다.
 
 ## 적용 순서

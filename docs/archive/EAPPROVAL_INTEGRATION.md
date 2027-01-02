@@ -1,5 +1,7 @@
 # 기존 `eapproval` 전자결재 통합 설계 (`EAPPROVAL_INTEGRATION.md`)
 
+> 이관 당시의 참고 자료입니다. 현재 적용 범위는 [기술 문서 목록](../README.md)에서 확인하세요.
+
 ## 1. 기존 시스템 분석 결과 (`eapproval/`)
 - **모델**: `accounts.Profile`, `approvals.Document`, `approvals.DocumentLine`, `approvals.Attachment`
 - **상태 전이**: `DRAFT` → `SUBMITTED`/`IN_PROGRESS` → `COMPLETED` 또는 `REJECTED`

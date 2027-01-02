@@ -2,7 +2,7 @@
 
 > 상태: 초안 (OS MCP/에이전트 팀 협의용)  
 > 대상 저장소: `hanabok-erp`  
-> 관련 문서: [MCP 아키텍처 원칙](MCP_ARCHITECTURE.md) · [공통 아키텍처](HANABOK_ARCHITECTURE.md) · [공통 API 규격 v1](HANABOK_API_CONTRACTS.md) · [ERP 개발 지침](HANABOK_ERP_HANDOVER.md)
+> 관련 문서: [MCP 아키텍처 원칙](archive/MCP_ARCHITECTURE.md) · [공통 아키텍처](archive/HANABOK_ARCHITECTURE.md) · [공통 API 규격 v1](archive/HANABOK_API_CONTRACTS.md) · [ERP 개발 지침](archive/HANABOK_ERP_HANDOVER.md)
 
 ---
 
@@ -98,7 +98,7 @@ OS 에이전트와 MCP 도구는 아래 도메인 규칙을 위반하는 요청�
 
 ## 5. MCP 도구 카탈로그 제안 (ERP & 전자결재)
 
-아래 목록은 OS MCP 서버가 ERP 도메인을 노출할 때 기준으로 삼는 도구 설계안이다. 실제 HTTP 경로는 [routes.json](../contracts/v1/routes.json)과 [HANABOK_API_CONTRACTS.md](HANABOK_API_CONTRACTS.md)를 따른다.
+아래 목록은 OS MCP 서버가 ERP 도메인을 노출할 때 기준으로 삼는 도구 설계안이다. 실제 HTTP 경로는 [routes.json](../contracts/v1/routes.json)과 [HANABOK_API_CONTRACTS.md](archive/HANABOK_API_CONTRACTS.md)를 따른다.
 
 ### 5.1 Tier 1 — 조회 전용 도구
 

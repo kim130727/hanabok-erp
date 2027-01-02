@@ -1,6 +1,8 @@
 # 하나복 공통 연동 규격 v1
 
-첫 절부터 오류 처리까지는 현재 Django 호스트의 동작을 기록한다. 마지막 절의 신규 경로는 [통합 기획안](HANABOK_PLAN.md)의 개발 제안이다. [경로 목록](../contracts/v1/routes.json)은 제품 간 사용 빈도가 높은 경로를 Django 이름과 짝지어 고정한다. [계약 테스트](../backend/workspace/test_hanabok_contracts.py)가 URL 역변환과 실제 세션 동작을 확인한다. 제품 내부의 모든 API 목록은 각 앱의 `urls.py`에서 확인한다.
+> 이관 당시의 참고 자료입니다. 현재 적용 범위는 [기술 문서 목록](../README.md)에서 확인하세요.
+
+첫 절부터 오류 처리까지는 현재 Django 호스트의 동작을 기록한다. 마지막 절의 신규 경로는 [통합 기획안](HANABOK_PLAN.md)의 개발 제안이다. [경로 목록](../../contracts/v1/routes.json)은 제품 간 사용 빈도가 높은 경로를 Django 이름과 짝지어 고정한다. 계약 테스트 (과거 경로 `../backend/workspace/test_hanabok_contracts.py`)가 URL 역변환과 실제 세션 동작을 확인한다. 제품 내부의 모든 API 목록은 각 앱의 `urls.py`에서 확인한다.
 
 ## 세션과 요청
 
@@ -60,7 +62,7 @@ Office 문서 상신과 ERP 지출 상신의 필드명이 다르다. 두 요청 
 
 ## 첫 개발용 제안 API · 아직 미구현
 
-이 절의 경로는 설계안이다. [현재 고정 경로](../contracts/v1/routes.json)와 분리한다. Django 구현과 권한 테스트가 완료된 경로만 고정 목록에 추가한다. [화면용 타입](../contracts/v1/ports.ts)은 HTTP 응답을 화면에서 쓰기 좋게 변환한 인터페이스다. 데모는 [메모리 예제](../contracts/v1/demo.ts)에서 호출한다.
+이 절의 경로는 설계안이다. [현재 고정 경로](../../contracts/v1/routes.json)와 분리한다. Django 구현과 권한 테스트가 완료된 경로만 고정 목록에 추가한다. [화면용 타입](../../contracts/v1/ports.ts)은 HTTP 응답을 화면에서 쓰기 좋게 변환한 인터페이스다. 데모는 [메모리 예제](../../contracts/v1/demo.ts)에서 호출한다.
 
 | 제안 요청 | 권한과 입력 | 응답 및 실패 처리 |
 |---|---|---|

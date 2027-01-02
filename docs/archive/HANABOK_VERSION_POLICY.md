@@ -1,6 +1,8 @@
 # 하나복 버전 관리와 통합 검증
 
-[통합 기획안](HANABOK_PLAN.md) · [저장소별 작업표](HANABOK_ARCHITECTURE.md) · [제품 목록](../products.json)
+> 이관 당시의 참고 자료입니다. 현재 적용 범위는 [기술 문서 목록](../README.md)에서 확인하세요.
+
+[통합 기획안](HANABOK_PLAN.md) · [저장소별 작업표](HANABOK_ARCHITECTURE.md) · 제품 목록 (과거 경로 `../products.json`)
 
 ## 무엇을 버전으로 관리하는가
 
@@ -23,7 +25,7 @@ npm.cmd ci --prefix frontend
 .\scripts\check_hanabok.ps1
 ```
 
-스크립트는 Django의 `accounts approvals workspace`와 `erp members` 회귀 테스트 후 `npm test`와 `npm run build`를 수행한다. 버전 조합, [고정 경로](../contracts/v1/routes.json), 세션·권한, 공통 타입과 가상 예제, 호스트 웹 빌드를 확인한다. SQLite에서는 PostgreSQL 전용 행 잠금 검사가 생략된다. [제안 API](HANABOK_API_CONTRACTS.md), 외부 패키지 설치와 데스크톱 실행은 포함하지 않는다.
+스크립트는 Django의 `accounts approvals workspace`와 `erp members` 회귀 테스트 후 `npm test`와 `npm run build`를 수행한다. 버전 조합, [고정 경로](../../contracts/v1/routes.json), 세션·권한, 공통 타입과 가상 예제, 호스트 웹 빌드를 확인한다. SQLite에서는 PostgreSQL 전용 행 잠금 검사가 생략된다. [제안 API](HANABOK_API_CONTRACTS.md), 외부 패키지 설치와 데스크톱 실행은 포함하지 않는다.
 
 가상 예제만 수정한 경우 `npm.cmd test --prefix frontend`로 빠르게 확인할 수 있다. 호스트는 저장소 루트의 `contracts/v1`도 필요하다. 독립 제품은 공통 타입의 검증된 사본과 테스트를 자체 저장소에 포함하여 단독 빌드한다.
 

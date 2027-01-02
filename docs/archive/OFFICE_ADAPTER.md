@@ -1,5 +1,7 @@
 # Office Adapter 설계 (`OFFICE_ADAPTER.md`)
 
+> 이관 당시의 참고 자료입니다. 현재 적용 범위는 [기술 문서 목록](../README.md)에서 확인하세요.
+
 ## 1. 공통 어댑터 인터페이스 (`frontend/src/adapters/office/types.ts`)
 
 모든 문서 편집기(HWP/HWPX, DOCX, XLSX, PPTX, PDF, Markdown)는 공통 인터페이스로 추상화하고, **문서를 열 때만 lazy loading**한다.

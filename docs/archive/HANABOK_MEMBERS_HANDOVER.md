@@ -1,5 +1,7 @@
 # 하나복교적 첫 개발 지침
 
+> 이관 당시의 참고 자료입니다. 현재 적용 범위는 [기술 문서 목록](../README.md)에서 확인하세요.
+
 대상 `C:\projects\hanabok-members` · [전체 기획](HANABOK_PLAN.md) · [공통 구조](HANABOK_ARCHITECTURE.md) · [API 제안](HANABOK_API_CONTRACTS.md)
 
 ## 제품의 경계
@@ -8,7 +10,7 @@
 
 ## 첫 개발 단위
 
-1. [공통 타입](../contracts/v1/ports.ts)의 `MembersPort`와 `LinkReviewPort`를 나누어 받는 `MyMemberPanel`, `LinkReviewPanel`을 만든다. [가상 예제](../contracts/v1/demo.ts)의 `createMembersDemo()`를 한 번 생성하고 화면 간 공유한다.
+1. [공통 타입](../../contracts/v1/ports.ts)의 `MembersPort`와 `LinkReviewPort`를 나누어 받는 `MyMemberPanel`, `LinkReviewPanel`을 만든다. [가상 예제](../../contracts/v1/demo.ts)의 `createMembersDemo()`를 한 번 생성하고 화면 간 공유한다.
 2. ‘회원’에서 미연결 → 신청 → 대기 상태를 구현한다. 본인에게 교적 검색 결과와 기존 후보 이름을 보여 주지 않는다. ‘담당자’에서 접수한 신청의 사용자 번호 7과 교인 번호 42를 구분해 승인·반려한다. 가상 담당자용 `inspectAsManager`는 데모에만 둔다.
 3. ‘회원’으로 돌아와 주소를 바꾼다. ‘담당자’ 재조회에서 같은 주소가 보이는지 확인한다. 이전 수정 시각으로 저장할 때는 작성 중인 값을 보존하고 최신 정보와 비교할 수 있게 한다. 생년월일은 읽기 전용으로 시작한다.
 4. 미연결·대기·반려·재신청·승인·중복 제출·오래된 심사·권한 해제·네트워크 오류를 시험한다. 실제 서버의 개인정보 접근과 승인 권한은 [호스트 작업 1](HANABOK_HOST_HANDOVER.md)에서 검증한다.

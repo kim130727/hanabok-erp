@@ -1,5 +1,7 @@
 # 배포 및 운영 전략 (`DEPLOYMENT.md`)
 
+> 이관 당시의 참고 자료입니다. 현재 적용 범위는 [기술 문서 목록](../README.md)에서 확인하세요.
+
 ## 1. 기존 운영 환경 확인 결과
 - 기존 `eapproval/config/settings/prod.py` 기준: EC2 (`saenuree3.duckdns.org`, `54.116.98.10`), Gunicorn + Django 5.2, PostgreSQL/SQLite 선택 지원 (`DB_ENGINE` 환경변수).
 - 운영 배포 전 반드시 `SECRET_KEY`를 환경변수로 분리하고, HTTPS 및 `SECURE_SSL_REDIRECT`/`SESSION_COOKIE_SECURE`/`CSRF_COOKIE_SECURE`를 활성화해야 한다.

@@ -1,5 +1,7 @@
 # 하나복 전자결재 & ERP v0.1.0
 
+[기술 문서](docs/README.md) · [향후 개발](todo/README.md)
+
 React 18과 TypeScript로 구성한 독립 패키지 및 정적 데모. 원본 구현과의 대응은 [이관 목록](docs/MIGRATION_INVENTORY.md)과 [기능 검증표](docs/FEATURE_PARITY.md)에 기록한다.
 
 ## 로컬 실행
@@ -52,7 +54,7 @@ export async function openErp() {
 - Portal은 페이지당 하나의 어댑터를 사용한다. 렌더링 전에 configurePortal(adapter, navigate)를 설정한다. 원본 React의 gateway는 /api/eapproval/ 연산을 전제로 하며 기존 Django의 HTML 경로와 별도다. 호스트에 이 규격이 없다면 기존 Django 화면을 유지하고 Operation을 구현한 뒤 전환한다.
 - PaymentQueue에는 PaymentsPort를 주입한다. hostPayments의 대기함 GET은 제안 단계다. 실제 지급 POST를 실행하기 전에 호스트가 목록, 권한, 중복 처리, 잠금과 감사 이력을 검증해야 한다. 실서버 연결이나 배포를 수행하지 않았다.
 
-[공통 연동 규격](docs/HANABOK_API_CONTRACTS.md) · [인수 지침](docs/HANABOK_ERP_HANDOVER.md) · [버전 정책](docs/HANABOK_VERSION_POLICY.md)
+이관 당시 자료 · [공통 연동 규격](docs/archive/HANABOK_API_CONTRACTS.md) · [인수 지침](docs/archive/HANABOK_ERP_HANDOVER.md) · [버전 정책](docs/archive/HANABOK_VERSION_POLICY.md)
 
 ## 독립 웹앱
 
@@ -69,7 +71,7 @@ export async function openErp() {
 
 ## 새누리3 웹 패키지 출시
 
-통합 환경의 인증과 업무 데이터는 `saenuree3`의 Firebase에서만 관리한다. ERP는 호스트가 제공한 포트로 기능을 실행한다. 독립 실행용 설정, 데모, 개발 의존성과 Firebase SDK는 출시 패키지에 포함하지 않는다.
+공용 업무 포털에서는 `hanabok-os`가 인증과 데이터 연결을 담당한다. ERP는 호스트가 제공한 포트로 기능을 실행한다. 독립 실행용 설정, 데모, 개발 의존성과 Firebase SDK는 출시 패키지에 포함하지 않는다.
 
 - PR과 main에서는 계약 호환성, 테스트, 빌드와 배포 파일 목록을 검사한다.
 - 버전을 0.1.0보다 높이고 잠금 파일과 일치시킨 뒤 main에 포함된 커밋에 동일한 안정 태그를 지정한다. 예를 들어 0.1.1에는 `v0.1.1`을 사용한다.

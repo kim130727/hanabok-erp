@@ -1,5 +1,7 @@
 # 데이터베이스 설계 (`DATABASE_SCHEMA.md`)
 
+> 이관 당시의 참고 자료입니다. 현재 적용 범위는 [기술 문서 목록](../README.md)에서 확인하세요.
+
 ## 1. 설계 원칙
 
 1. **기존 모델 보존**: `accounts.Profile`, `approvals.Document`, `approvals.DocumentLine`, `approvals.Attachment`는 기존 테이블과 컬럼을 그대로 유지한다.

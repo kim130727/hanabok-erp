@@ -1,5 +1,7 @@
 # 하나복 공통 아키텍처와 시작 순서
 
+> 이관 당시의 참고 자료입니다. 현재 적용 범위는 [기술 문서 목록](../README.md)에서 확인하세요.
+
 [기획안](HANABOK_PLAN.md) · [API 현재와 제안](HANABOK_API_CONTRACTS.md) · [버전 정책](HANABOK_VERSION_POLICY.md)
 
 ## 저장소별 작업표
@@ -46,7 +48,7 @@ tests/               성공·실패·중복·권한 화면 검사
 desktop/             Office에만 추가
 ```
 
-1. [ports.ts](../contracts/v1/ports.ts)와 [demo.ts](../contracts/v1/demo.ts)를 각각 `src/contracts/ports.ts`와 `demo/adapters/demo.ts`로 복사하고 예제의 타입 import를 `../../src/contracts/ports`로 맞춘다. 필요한 인터페이스와 예제만 선별해도 된다. 각 저장소에 원본 버전과 파일 해시를 기록한다. 제품이 빌드 중 상위 폴더나 다른 저장소를 참조하지 않게 한다.
+1. [ports.ts](../../contracts/v1/ports.ts)와 [demo.ts](../../contracts/v1/demo.ts)를 각각 `src/contracts/ports.ts`와 `demo/adapters/demo.ts`로 복사하고 예제의 타입 import를 `../../src/contracts/ports`로 맞춘다. 필요한 인터페이스와 예제만 선별해도 된다. 각 저장소에 원본 버전과 파일 해시를 기록한다. 제품이 빌드 중 상위 폴더나 다른 저장소를 참조하지 않게 한다.
 2. `HostContext`는 표시용 최소 정보다. 화면은 필요한 기능을 props나 React Context로 받는다. 화면 내부에서 호스트 쿠키, URL, `workspaceApi` 또는 다른 제품의 내부 코드를 가져오지 않는다. 로그인 계정이 바뀌면 이전 계정의 상태와 요청을 정리한다.
 3. `demo/main.tsx`에서만 메모리 예제와 가상 역할을 연결한다. 역할을 바꾸어도 같은 데모 인스턴스를 유지해야 신청한 내용이 담당자에게 보인다. 초기화 버튼은 새 인스턴스를 만든다.
 4. 제품의 `src/index.ts`는 화면, 필요한 타입 및 스타일만 내보낸다. React와 React DOM은 호스트와 공유하는 peer dependency로 선언한다. 스타일은 패키지에서 빌드하고 제품 루트 범위로 제한한다. 앱 전체의 글꼴·색상·버튼 스타일을 덮어쓰지 않는다.

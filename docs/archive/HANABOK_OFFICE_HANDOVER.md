@@ -1,5 +1,7 @@
 # 하나복오피스 첫 개발 지침
 
+> 이관 당시의 참고 자료입니다. 현재 적용 범위는 [기술 문서 목록](../README.md)에서 확인하세요.
+
 대상 `C:\projects\hanabok-office` · [전체 기획](HANABOK_PLAN.md) · [공통 구조](HANABOK_ARCHITECTURE.md) · [편집기 규격](OFFICE_ADAPTER.md)
 
 ## 제품의 경계
@@ -16,7 +18,7 @@
 
 ## 첫 개발 단위
 
-1. [오픈소스 검토](OPEN_SOURCE_REFERENCES.md)를 읽는다. [OfficeFilePort](../contracts/v1/ports.ts)로 문서 한 개의 읽기·저장을 먼저 구현한다. [createOfficeDemo](../contracts/v1/demo.ts)에 유효한 테스트 DOCX 바이트를 전달한다. 예제 자체는 편집기나 파일 생성기가 아니다.
+1. [오픈소스 검토](../OPEN_SOURCE_REFERENCES.md)를 읽는다. [OfficeFilePort](../../contracts/v1/ports.ts)로 문서 한 개의 읽기·저장을 먼저 구현한다. [createOfficeDemo](../../contracts/v1/demo.ts)에 유효한 테스트 DOCX 바이트를 전달한다. 예제 자체는 편집기나 파일 생성기가 아니다.
 2. 호스트에서는 문서 ID를 묶어 `getDocumentBytes`와 `saveDocumentBytes`를 연결한다. 새 버전·ETag를 반영하고 이전 ETag로 저장하면 편집본을 보존한다. 새로 만들기·권한·선택적 ONLYOFFICE 설정·상신은 별도 기능으로 주입한다.
 3. Windows에서는 WebView2 초안과 Tauri 2 후보로 동일 문서 열기·다른 이름으로 저장·오프라인 재실행을 비교하고 결정 근거를 남긴다. 저장 취소·외부 파일 변경·덮어쓰기 충돌·읽기 전용을 시험한다. 파일 경로 권한은 사용자가 선택한 범위로 제한한다.
 4. DOCX 이후 XLSX·PPTX·HWP/HWPX를 확장한다. WASM, 워커, 글꼴, rhwp Studio의 로컬 공급 가능 여부와 라이선스 고지를 확인한다. 오프라인 확인 전에는 형식별 지원을 약속하지 않는다.

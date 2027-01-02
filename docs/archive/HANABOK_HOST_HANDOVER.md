@@ -1,5 +1,7 @@
 # saenuree3 첫 개발 지침
 
+> 이관 당시의 참고 자료입니다. 현재 적용 범위는 [기술 문서 목록](../README.md)에서 확인하세요.
+
 [통합 기획안](HANABOK_PLAN.md) · [공통 구조](HANABOK_ARCHITECTURE.md) · [연동 규격](HANABOK_API_CONTRACTS.md) · [검증 명령](HANABOK_VERSION_POLICY.md)
 
 ## 호스트에 남는 업무
