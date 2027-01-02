@@ -1,4 +1,5 @@
-import type { Payable, PaymentsPort } from "../contracts/v1/ports";
+import type { ReviewPort } from "../src/paymentReview";
+import type { Payable } from "../contracts/v1/ports";
 import type { Member, Operation } from "../src/eapproval/api";
 import type { RequestApi } from "../src/workspace";
 
@@ -9,6 +10,8 @@ export interface PaymentHistoryItem {
   amount: number;
   reference: string;
   stamp: string;
+  method?: string;
+  paid_date?: string;
 }
 
 export interface RoleSwitcher {
@@ -26,7 +29,7 @@ export interface ErpAppRuntime {
   readonly banner: string;
   readonly api: RequestApi;
   readonly portal: Operation;
-  readonly payments: PaymentsPort;
+  readonly payments: ReviewPort;
   readonly canOpen: (payable: Payable) => boolean;
   readonly finance: () => boolean;
   readonly history: PaymentHistoryItem[];

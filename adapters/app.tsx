@@ -112,6 +112,7 @@ export function mount(runtime: ErpAppRuntime) {
                   >
                     {h.title} · {h.amount.toLocaleString()}원 ·{" "}
                     {formatDate(h.stamp)}
+                    {h.method && h.paid_date && <span> · {h.method} · 지급일 {h.paid_date}</span>}
                     <div className="text-xs text-slate-500 break-all">
                       {h.reference}
                     </div>
@@ -218,7 +219,7 @@ export function mount(runtime: ErpAppRuntime) {
             ) : path === "/summary/" ? (
               <ApprovalDashboard api={runtime.portal} />
             ) : (
-              <ErpWorkspace apiRequest={runtime.api} paymentsPort={runtime.payments} />
+              <ErpWorkspace extendedTerms={runtime.mode === "demo"} apiRequest={runtime.api} paymentsPort={runtime.payments} />
             )}
           </main>
         )}

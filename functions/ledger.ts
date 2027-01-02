@@ -1,3 +1,6 @@
+import {openPeriod,openYear,type Control} from "./period";
+import { generate, validateTerm } from "./recurring";
+import { cycles } from "../src/financeDates";
 import { check, money } from "./rules";
 import type { BudgetLineItem } from "../src/features/erp/ErpWorkspace";
 export type Row = {
@@ -7,44 +10,78 @@ export type Row = {
   direction: "EXPENSE" | "INCOME";
   basis_note: string;
 };
+export async function readBudgetBook(file: File) {
+  const { Workbook } = (await import("exceljs")).default;
+  const wb = new Workbook();
+  await wb.xlsx.load(await file.arrayBuffer());
+  return wb;
+}
+
 export async function parseSheet(file: File) {
   check(
     file.size <= 10485760 && /\.(xlsx|csv)$/i.test(file.name),
     "10MB 이하의 Excel 또는 CSV 파일을 선택하세요.",
   );
   const rows: any[] = [];
-  const add = (name: string, data: string[][]) => {
-    const h = data.shift() || [];
-    const col = (r: RegExp, f: number) =>
-      h.findIndex((x) => r.test(x)) < 0 ? f : h.findIndex((x) => r.test(x));
-    let cat = "";
-    for (const cells of data) {
-      const item = cells[col(/항목|계정|세부|item/i, 1)]?.trim();
-      cat = cells[col(/분류|관항|부서|위원회|category/i, 0)] || cat;
-      if (!item) continue;
-      const raw = (cells[col(/예산|금액|편성|amount/i, 2)] || "")
-        .trim()
-        .replace(/[,원 ]/g, "");
-      const error =
-        (!!raw && !/^\d+$/.test(raw)) ||
-        cells.some((x) => /^#(REF!|VALUE!|DIV\/0!|N\/A)/.test(x));
+  let incomeTotal: number | null = null;
+  let missingIncomeSubtotal = false;
+  const aggregate = /^(?:계|소계|합계|총계|총합계|누계|사례비총액|수입지출차액)$|(?:소계|합계|총계)$/;
+  const compact = (s = "") => s.replace(/\s+/g, "");
+  const add = (name: string, data: string[][], template = false) => {
+    const sheet = compact(name);
+    if (/총괄표|총괄예산|예산총괄/.test(sheet)) return;
+    const income = /수입|income/i.test(sheet);
+    const header = data.findIndex(cells => cells?.some(x => /^(비목|세목|항목|계정(과목)?|세부(항목)?|item)$/i.test(compact(x))));
+    const h = data[header < 0 ? 0 : header] ?? [];
+    const col = (re: RegExp, fallback: number) => {
+      const index = h.findIndex(x => re.test(compact(x)));
+      return index < 0 ? fallback : index;
+    };
+    const itemIndex = col(/비목|세목|항목|계정|세부|item/i, template && income ? 0 : 1);
+    const amountIndex = template ? (income ? 4 : 5) : col(/예산|금액|편성|amount/i, 2);
+    const categoryIndex = col(/분류|관항|부서|위원회|category/i, 0);
+    const directionIndex = col(/구분|방향|유형|direction/i, -1);
+    const noteIndex = col(/근거|비고|note/i, template ? -1 : 3);
+    let category = "";
+    data.forEach((cells, index) => {
+      const row = index + 1;
+      if (index <= (template ? 1 : Math.max(0, header))) return;
+      const item = cells[itemIndex]?.trim() ?? "";
+      const raw = cells[amountIndex]?.trim() ?? "";
+      const invalid = !!raw && (!/^(?:\d+|\d{1,3}(?:,\d{3})+)\s*원?$/.test(raw) ||
+        !Number.isSafeInteger(Number(raw.replace(/[,원]/g, ""))));
+      const value = invalid || !raw ? null : Number(raw.replace(/[,원]/g, ""));
+      if (template && income && row === 6) {
+        missingIncomeSubtotal = value === null;
+        return;
+      }
+      if (template && income && row >= 12) {
+        if (row === 12) incomeTotal = value;
+        return;
+      }
+      if (template && /재정/.test(sheet) && row >= 18) return;
+      const label = cells[categoryIndex]?.trim();
+      if (label && !aggregate.test(compact(label))) category = label;
+      if (!item) return; // group heading without an item
+      const subtotal = (template && !income && /^(관리|재정|선교|가족|예배|교육[12]?|기타)위원회$/.test(compact(item))) || aggregate.test(compact(item)) ||
+        (categoryIndex !== itemIndex && aggregate.test(compact(label)));
+      const error = invalid || (!template && cells.some(x => /^#(REF!|VALUE!|DIV\/0!|N\/A)/.test(x)));
+      const section = template && /교육/.test(sheet) ? (row <= 8 ? "교육1" : "교육2") : name;
       rows.push({
         id: rows.length + 1,
         sheet_name: name,
+        source_row: row,
         item_name: item,
-        category_name: cat,
-        direction: /수입|income/i.test(
-          name + cat + cells[col(/구분|방향|유형|direction/, -1) as number],
-        )
-          ? "INCOME"
-          : "EXPENSE",
-        stored_amount: error || !raw ? null : Number(raw),
-        basis_note: cells[col(/근거|비고|note/, 3)] || "",
+        category_name: template ? section : category,
+        direction: income || (!template && /수입|income/i.test(category + (cells[directionIndex] ?? "")))
+          ? "INCOME" : "EXPENSE",
+        stored_amount: error ? null : value,
+        basis_note: cells[noteIndex] || "",
         has_formula_error: error,
-        is_subtotal: /소계|총계|합계/.test(cat + item),
+        is_subtotal: subtotal,
         resolved: false,
       });
-    }
+    });
   };
   if (file.name.toLowerCase().endsWith(".csv")) {
     const data: string[][] = [];
@@ -71,10 +108,12 @@ export async function parseSheet(file: File) {
     check(!quoted, "CSV 따옴표를 확인하세요.");
     add(file.name, data);
   } else {
-    const { Workbook } = (await import("exceljs")).default;
-    const wb = new Workbook();
-    await wb.xlsx.load(await file.arrayBuffer());
+    const wb = await readBudgetBook(file);
+    // Recognize the documented layout by its sheets, never by a filename alone.
+    const church = ["총괄", "수입예산", "관리", "재정", "선교", "가족", "예배", "교육", "기타"]
+      .every(label => wb.worksheets.some(s => compact(s.name).includes(label)));
     wb.eachSheet((sheet) => {
+      if (/총괄/.test(sheet.name)) return;
       const data: string[][] = [];
       sheet.eachRow((r) => {
         const cells: string[] = [];
@@ -84,9 +123,11 @@ export async function parseSheet(file: File) {
               ? "#REF!"
               : String(c.result ?? c.text ?? "");
         });
-        data.push(cells);
+        data[r.number - 1] = cells;
       });
-      add(sheet.name, data);
+      const template = church && /수입예산|관리|재정|선교|가족|예배|교육|기타/.test(compact(sheet.name));
+      if (template && /수입/.test(compact(sheet.name)) && !data[5]) missingIncomeSubtotal = true;
+      add(sheet.name, data, template);
     });
   }
   check(rows.length, "가져올 항목이 없습니다.");
@@ -101,12 +142,16 @@ export async function parseSheet(file: File) {
     summary: {
       recalculated_income: total("INCOME"),
       recalculated_expense: total("EXPENSE"),
-      formula_error_count: rows.filter((r) => r.has_formula_error).length,
+      formula_error_count: rows.filter((r) => !r.is_subtotal && r.has_formula_error).length,
+      missing_income_subtotal: missingIncomeSubtotal,
+      income_difference: incomeTotal === null ? null : total("INCOME") - incomeTotal,
     },
   };
 }
 
 export interface LedgerState {
+  control?:Control;
+  planningImports?: Set<string>;
   versions: {
     id: number;
     fiscal_year: number;
@@ -116,6 +161,7 @@ export interface LedgerState {
     status_label: string;
     lines: BudgetLineItem[];
     source?: number;
+    planId?: string;
   }[];
   funds: any[];
   donations: any[];
@@ -208,6 +254,9 @@ export function ledger(
     if (route === "budget-versions" && post && action === "approve") {
       const v = byId(id);
       check((manage || chair) && v.status === "DRAFT");
+      openYear(state,Number(v.fiscal_year));
+      check(!versions.some(item=>item.fiscal_year===Number(v.fiscal_year) && item.status==="ACTIVE" && item.planId),
+        "다년도 확정본 변경은 추경으로 진행하세요.");
       const batch = batches.find((b) => b.id === v.source);
       check(
         !batch?.rows.some(
@@ -215,6 +264,8 @@ export function ledger(
         ),
         "미해결 수식 오류가 있습니다.",
       );
+      check(!batch?.summary?.income_difference,
+        "수입 상세와 원본 합계가 다릅니다. 원자료를 대조한 뒤 수정본을 이관하세요.");
       for (const old of versions)
         if (old.fiscal_year === v.fiscal_year && old.status === "ACTIVE")
           Object.assign(old, { status: "CLOSED", status_label: "종료" });
@@ -222,11 +273,18 @@ export function ledger(
       v.status_label = "집행 중";
       return { version: v };
     }
-    if (route === "recurring" && !post) return { schedules: [...schedules] };
     check(manage);
+    if (route === "recurring" && !post) return { schedules: structuredClone(schedules) };
     switch (route) {
       case "budgets": {
+        openYear(state,Number(b.version_id?byId(b.version_id)?.fiscal_year:b.year));
+        serial = Math.max(serial,...versions.flatMap(v=>v.lines.map(l=>l.id)));
         check(b.lines.length, "예산 과목이 필요합니다.");
+        if (b.source_import_batch_id != null) {
+          const source = batches.find(x => x.id === b.source_import_batch_id);
+          check(source && !b.version_id && (source.year == null || source.year === b.year), "이관 내역과 회계연도를 확인하세요.");
+          check(!versions.some(v => v.source === source.id), "이미 예산안으로 저장한 이관 자료입니다.");
+        }
         if (b.version_id) {
           const draft = byId(b.version_id);
           check(draft?.status === "DRAFT", "확정 예산은 변경할 수 없습니다.");
@@ -248,7 +306,7 @@ export function ledger(
         }
         const version: LedgerState["versions"][number] = {
           id: versions.length + 1,
-          fiscal_year: b.year,
+          fiscal_year: Number(b.year),
           title: b.title,
           status: "DRAFT",
           status_label: "초안",
@@ -275,7 +333,7 @@ export function ledger(
         const file = b.get("file") as File;
         const parsed = await parseSheet(file);
         const key =
-          b.get("year") +
+          (Number(b.get("year")) || b.get("year")) +
           "-" +
           Array.from(
             new Uint8Array(
@@ -283,13 +341,14 @@ export function ledger(
             ),
           ).join(".");
         check(
-          !batches.some((x) => x.key === key),
+          !state.planningImports?.has(key) && !batches.some((x) => x.key === key),
           "동일한 예산 파일이 이미 등록되었습니다.",
         );
         const batch = {
           id: batches.length + 1,
           key,
           filename: file.name,
+          year: Number(b.get("year")) || null,
           ...parsed,
         };
         batches.unshift(batch);
@@ -297,35 +356,24 @@ export function ledger(
       }
       case "recurring": {
         if (action === "generate") {
-          const schedule = schedules.find((s) => s.id === id);
-          check(
-            schedule &&
-              (!schedule.start_date ||
-                b.occurrence_date >= schedule.start_date) &&
-              (!schedule.end_date || b.occurrence_date <= schedule.end_date) &&
-              !schedule.occurrences.some(
-                (o: any) => o.occurrence_date === b.occurrence_date,
-              ),
-            "중복 일정이거나 계약 기간이 아닙니다.",
-          );
-          schedule.occurrences.push({ ...b, status_label: "예정" });
-          return { occurrence: b };
+          check(Number.isSafeInteger(id) && id > 0, "계약 ID 오류");
+          return generate(schedules.find(s => s.id === id), b.occurrence_date);
         }
-        check(
-          line(b.budget_item_id)?.direction === "EXPENSE",
-          "지출 항목을 확인하세요.",
-        );
+        check(!key && !action, "지원하지 않는 정기지출 요청입니다.");
+        check(line(b.budget_item_id)?.direction === "EXPENSE", "지출 항목을 확인하세요.");
+        check(typeof b.title === "string" && b.title.trim(), "건명이 필요합니다.");
         money(b.expected_amount);
-        schedules.push({
-          ...b,
-          id: schedules.length + 1,
-          cycle_label: "매월",
-          occurrences: [],
-        });
-        return { schedules };
+        const cycle = validateTerm(b);
+        const schedule = {
+          ...b, id: schedules.reduce((max, s) => Math.max(max, s.id), 0) + 1,
+          cycle_label: cycles[cycle], occurrences: [],
+        };
+        schedules.push(schedule);
+        return structuredClone({ schedules, schedule });
       }
       case "funds":
         if (post) {
+          check(!state.control?.locks.size || b.opening_balance===0,"마감 후 기초잔액 변경 불가");
           check(Number.isSafeInteger(b.opening_balance));
           check(!funds.some((f) => f.code === b.code), "중복 기금 코드");
           funds.push({
@@ -336,7 +384,7 @@ export function ledger(
             ending_balance: b.opening_balance,
           });
         }
-        return { funds: [...funds] };
+        return { funds: structuredClone(funds) };
       case "donations":
         if (post) {
           const allocations = b.allocations.map((r: any) => {
@@ -370,6 +418,8 @@ export function ledger(
           let lines = b.lines,
             description = b.description;
           const old = entries.find((e) => e.id === id);
+          openPeriod(state,b.entry_date||new Date().toISOString());
+          if(old){check(action==="reverse","역분개 경로를 확인하세요.");openPeriod(state,old.entry_date);check(!old.sourceKey,"통합 전표는 원거래에서 정정하세요.");}
           if (action === "reverse") {
             check(
               old?.status === "POSTED" && b.reason.trim(),
@@ -382,6 +432,7 @@ export function ledger(
             }));
             description = "역분개 " + old.entry_no + " · " + b.reason;
           }
+          if(action==="reverse")check(old,"원전표 확인");
           let dr = 0,
             cr = 0;
           for (const l of lines) {
@@ -408,6 +459,7 @@ export function ledger(
           entries.unshift({
             id: entries.length + 1,
             entry_no: "JE-" + (entries.length + 1),
+            reversalOf:old?.id,
             entry_date: b.entry_date || new Date().toISOString().slice(0, 10),
             lines,
             description,
@@ -416,7 +468,7 @@ export function ledger(
             status_label: "확정",
           });
         }
-        return { entries: [...entries] };
+        return { entries: structuredClone(entries) };
       case "bank-reconciliations":
         if (post && b.bank_transaction_id) {
           const tx = transactions.find((t) => t.id === b.bank_transaction_id),
@@ -431,6 +483,9 @@ export function ledger(
               Math.abs(tx.amount) === entry.total_debit,
             "미대사 거래와 동일 금액의 확정 전표를 선택하세요.",
           );
+          openPeriod(state,entry.entry_date);
+          openPeriod(state,tx.tx_date||tx.transaction_date||tx.date||entry.entry_date);
+          check(!entry.sourceKey,"통합 원거래에서 대사하세요.");
           Object.assign(tx, {
             status_label: "대사 완료",
             reconciled_entry_id: entry.id,
@@ -442,13 +497,14 @@ export function ledger(
           );
           check(Number.isSafeInteger(b.amount));
           money(Math.abs(b.amount));
+          openPeriod(state,b.tx_date||b.transaction_date||b.date||new Date().toISOString());
           transactions.unshift({
             ...b,
             id: transactions.length + 1,
             status_label: "미대사",
           });
         }
-        return { transactions: [...transactions] };
+        return { transactions: structuredClone(transactions) };
       default:
         throw Error("지원하지 않는 요청");
     }

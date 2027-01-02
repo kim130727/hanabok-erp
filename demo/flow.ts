@@ -1,6 +1,7 @@
+import type { RequestApi } from "../src/workspace";
 import { createWorkflow, emptyState } from "../functions/flow";
 import type { Member } from "../src/eapproval/api";
-export function createDemo() {
+export function createDemo(church = "demo") {
   const users: Member[] = [
     "교육부 기안자",
     "협의 위원",
@@ -19,6 +20,7 @@ export function createDemo() {
   }));
 
   const state = emptyState();
+  state.control={locks:new Set()};
   state.seq = 77;
   state.versions.push({
     id: 1,
@@ -54,6 +56,9 @@ export function createDemo() {
   state.accounts.push(
     { id: 1, code: "101", name: "예금", account_type: "ASSET" },
     { id: 2, code: "401", name: "헌금수익", account_type: "REVENUE" },
+    { id: 3, code: "501", name: "사업비", account_type: "EXPENSE" },
+    { id: 4, code: "102", name: "보조 예금", account_type: "ASSET" },
+    { id: 5, code: "301", name: "기금 대체", account_type: "EQUITY" },
   );
   let me = users[0];
   const { expenses } = state;
@@ -98,8 +103,48 @@ export function createDemo() {
   reserve(expenses[0]);
   me = users[5];
 
+  let reports:Promise<RequestApi>|undefined;
+  let offerings: Promise<RequestApi> | undefined;
+  let planning: Promise<RequestApi> | undefined;
+  const api: RequestApi = async <T>(path:string, init?:RequestInit) => {
+    if(path.startsWith("/api/v1/erp/finance/")){
+      const actor=me.id;
+      reports??=import("../functions/financeHost").then(({financeHost})=>financeHost(church,state,year=>({
+        actor:me.id,view:[4,5,6].includes(me.id)&&year>=2026&&year<=2035,edit:me.id===6,approve:me.id===4,publicOnly:me.id===5
+      })));
+      const request=await reports;
+      if(actor!==me.id)throw Error("역할 변경");
+      return request<T>(path,init);
+    }
+    if(path.startsWith("/api/v1/erp/receipts/") || path.startsWith("/api/v1/erp/offerings/") || path.startsWith("/api/v1/erp/donations")){
+      const actor=me.id;
+      offerings ??= import("../functions/offeringHost").then(({offeringHost})=>offeringHost(church,state,()=>{
+        const id=me.id;
+        return {actor:id,rights:{view:[3,4,5,6].includes(id),enter:[3,6].includes(id),
+          edit:id===6,refund:id===6,close:[4,6].includes(id)}};
+      },scope=>scope===church?[{id:101,name:"합성가"},{id:102,name:"합성가"},{id:103,name:"합성나"}]:[],undefined,()=>({
+        actor:me.id,role:me.id===6?"review":me.id===4?"approve":[1,2].includes(me.id)?"self":undefined,
+        memberId:me.id===1?101:me.id===2?102:undefined
+      })));
+      const request=await offerings;
+      if(me.id!==actor)throw Error("역할이 변경되었습니다.");
+      return request<T>(path,init);
+    }
+    if (!path.startsWith("/api/v1/erp/planning/")) return workflow.api<T>(path,init);
+    const actor = me.id;
+    planning ??= import("../functions/budgetHost").then(({planningHost})=>
+      planningHost(church,state,()=>({
+        actor:me.id, view:true, edit:workflow.finance(), approve:!!(me.chair || me.superuser),
+      }),scope=>scope===church?[
+        {id:1,name:"교육부",committee:"교육위원회",from:"2026-01-01",to:"2028-12-31"},
+        {id:2,name:"다음세대부",committee:"교육위원회",from:"2029-01-01"}
+      ]:[]));
+    const request = await planning;
+    if (actor !== me.id) throw Error("역할이 변경되었습니다.");
+    return request<T>(path,init);
+  };
   return {
-    api: workflow.api,
+    api,
     portal: <T>(op: string, data?: object) => {
       if (op === "logout") me = users[0];
       return workflow.portal<T>(op, data);
