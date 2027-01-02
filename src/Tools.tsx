@@ -463,7 +463,7 @@ export function Tools({
         </details>
       )}
       <div className="flex flex-wrap gap-2">
-        {tasks[tab]?.map(([title, route, fields, transform]) => (
+        {tasks[tab]?.filter(([,route])=>!extendedTerms || route!=="donations").map(([title, route, fields, transform]) => (
           <details
             key={title}
             className="rounded-xl bg-slate-50 p-3 open:w-full"

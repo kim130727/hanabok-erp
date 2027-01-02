@@ -6,6 +6,7 @@ import type { PaymentsPort } from "../../../contracts/v1/ports";
 import { Tools, exportReport } from "../../Tools";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Download, Plus, Upload } from "lucide-react";
+const OfferingPanel = lazy(() => import("../../OfferingPanel"));
 const BudgetPanel = lazy(() => import("../../BudgetPanel"));
 
 type ApiRequest = <T>(path: string, init?: RequestInit) => Promise<T>;
@@ -21,6 +22,7 @@ interface BudgetVersionItem {
 }
 
 export interface BudgetLineItem {
+  report_key?: string;
   id: number;
   department_id?: number;
   item_id?: number;
@@ -200,6 +202,8 @@ export default function ErpWorkspace({
           setError(e instanceof Error ? e.message : "정기지출 조회 실패"),
         );
     } else if (subTab === "donations") {
+      // Weekly view and legacy finance lists have distinct grants.
+      if (extendedTerms && !budgets?.permissions.can_manage_budget) return;
       void Promise.all([
         apiRequest<{ funds: typeof funds }>("/api/v1/erp/funds/"),
         apiRequest<{ donations: typeof donations }>("/api/v1/erp/donations/"),
@@ -232,7 +236,7 @@ export default function ErpWorkspace({
           ),
         );
     }
-  }, [subTab, refresh]);
+  }, [subTab, refresh, extendedTerms, budgets?.permissions.can_manage_budget]);
 
   const currentVersion =
     budgets?.versions.find((v) => v.id === selectedVersionId) || null;
@@ -571,6 +575,14 @@ export default function ErpWorkspace({
           </div>
         </div>
 
+        {extendedTerms && subTab === "donations" && (
+          <details className="min-w-0 rounded-xl bg-slate-50 p-3">
+            <summary className="cursor-pointer text-sm font-bold text-indigo-800">헌금 수납 · 배분 및 주간 마감</summary>
+            <Suspense fallback="주간 원장 준비 중…">
+              <OfferingPanel api={apiRequest} refresh={()=>setRefresh(x=>x+1)}/>
+            </Suspense>
+          </details>
+        )}
         {extendedTerms && subTab === "budget" && (
           <details className="min-w-0 rounded-xl bg-slate-50 p-3" onToggle={e=>showPlanning(e.currentTarget.open)}>
             <summary className="cursor-pointer text-sm font-bold text-indigo-800">다년도 예산 · 대조 및 버전 관리</summary>
@@ -682,7 +694,7 @@ export default function ErpWorkspace({
           </div>
         )}
 
-        {subTab === "donations" && (
+        {subTab === "donations" && (!extendedTerms || budgets?.permissions.can_manage_budget) && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <h3 className="font-semibold text-sm text-slate-700">

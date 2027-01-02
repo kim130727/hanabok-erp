@@ -300,6 +300,7 @@ export function planningHost(church: string, state: LedgerState, access: Access)
           amount: l.budget,
           approved_amount: l.budget,
           basis_note: l.account,
+          report_key: l.report,
           reserved_amount: 0,
           executed_amount: executed,
           get available_amount() {

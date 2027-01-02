@@ -258,6 +258,50 @@ try {
   await period.selectOption("2029");
   await wait("본예산 확정 · 변경 번호 2");
   await click(panel);
+  const menu="헌금 · 지정기금 (ERP-05)";
+  const giving="헌금 수납 · 배분 및 주간 마감";
+  await click(menu);
+  await click(giving);
+  await wait("처리 권한이 없습니다.");
+  assert.equal(await page.getByRole("button",{name:"수납 저장"}).count(),0);
+  await role(6);
+  if(!await page.getByText(menu,{exact:true}).isVisible())await click("재정 ERP");
+  await click(menu);
+  const toggle=page.getByText(giving,{exact:true});
+  if(!await toggle.evaluate(e=>e.parentElement.open)) await click(giving);
+  const area=page.locator("details").filter({has:toggle});
+  const fill=(name,v)=>area.locator('[name="'+name+'"]').first().fill(v);
+  const show=t=>area.getByText(t,{exact:false}).first().waitFor();
+  const pick=(name,label)=>area.locator('[name="'+name+'"]').first().selectOption({label});
+  await area.getByLabel("주간 선택").fill("2029-01-07");
+  await show("2029-01-07 주간");
+  await fill("service","합성예배");await fill("external0","demo-T1");await fill("payer0","가상입금");
+  await pick("method0","계좌");await fill("amount0","300000");await click("수납 저장");
+  await show("미배분 잔액 300,000원");
+  await fill("amount","200000");await area.locator('[name="line"]').selectOption({index:1});
+  await click("배분 저장");await show("미배분 잔액 100,000원");
+  await pick("type","선교헌금");await fill("amount","100000");await click("배분 저장");
+  await show("미배분 잔액 0원");
+  await fill("name","합성방문");await click("기부자 등록");
+  await area.locator('[name="donor"]').selectOption({index:1});
+  await pick("status","확인 완료");await area.getByLabel("확인 근거").fill("합성 증빙");
+  await click("기부자 확인 저장");await show("검토 대기");
+  await click("수납 재조회");await show("확인 완료");
+  await area.getByLabel("반환액").fill("50000");await area.getByLabel("반환 사유").fill("모의 착오");
+  await click("반환 기록");await show("순수납 250,000원");
+  await fill("bank","300000");await fill("cash","0");await click("주간 마감 확정");await show("대조 불일치");
+  await fill("bank","250000");await click("주간 마감 확정");await show("마감 완료");
+  assert.equal(await area.getByRole("button",{name:"반환 기록"}).count(),0);
+  await click(giving);
+  await role(5);
+  if(!await page.getByText(menu,{exact:true}).isVisible())await click("재정 ERP");
+  await click(menu);
+  if(!await toggle.evaluate(e=>e.parentElement.open))await click(giving);
+  await area.getByLabel("주간 선택").fill("2029-01-07");
+  await show("마감 완료");
+  assert.equal(await page.getByText("처리 권한이 없습니다.",{exact:true}).count(),0);
+  assert.equal(await area.getByRole("button",{name:"정정 재개"}).count(),0);
+  await role(6);
   await page.setViewportSize({ width: 390, height: 844 });
   for (const link of ["지급 대기함", "전자결재", "결재함", "재정 ERP"]) {
     await click(link);
@@ -272,10 +316,10 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "PASS browser payments, permissions, attachments, approval, expense, XLSX, multi-year confirmation and copy, mobile, offline",
+    "PASS browser payments, permissions, attachments, approval, expense, XLSX, multi-year confirmation and copy, giving, mobile, offline",
   );
 } catch (e) {
-  console.log(await page?.locator("body").innerText());
+  // Do not dump entered ledger fields into test logs.
   throw e;
 } finally {
   await browser?.close();

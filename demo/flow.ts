@@ -99,8 +99,20 @@ export function createDemo(church = "demo") {
   reserve(expenses[0]);
   me = users[5];
 
+  let offerings: Promise<RequestApi> | undefined;
   let planning: Promise<RequestApi> | undefined;
   const api: RequestApi = async <T>(path:string, init?:RequestInit) => {
+    if(path.startsWith("/api/v1/erp/offerings/") || path.startsWith("/api/v1/erp/donations")){
+      const actor=me.id;
+      offerings ??= import("../functions/offeringHost").then(({offeringHost})=>offeringHost(church,state,()=>{
+        const id=me.id;
+        return {actor:id,rights:{view:[3,4,5,6].includes(id),enter:[3,6].includes(id),
+          edit:id===6,refund:id===6,close:[4,6].includes(id)}};
+      },scope=>scope===church?[{id:101,name:"합성가"},{id:102,name:"합성가"},{id:103,name:"합성나"}]:[]));
+      const request=await offerings;
+      if(me.id!==actor)throw Error("역할이 변경되었습니다.");
+      return request<T>(path,init);
+    }
     if (!path.startsWith("/api/v1/erp/planning/")) return workflow.api<T>(path,init);
     const actor = me.id;
     planning ??= import("../functions/budgetHost").then(({planningHost})=>
