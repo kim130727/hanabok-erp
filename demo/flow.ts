@@ -1,6 +1,7 @@
+import type { RequestApi } from "../src/workspace";
 import { createWorkflow, emptyState } from "../functions/flow";
 import type { Member } from "../src/eapproval/api";
-export function createDemo() {
+export function createDemo(church = "demo") {
   const users: Member[] = [
     "교육부 기안자",
     "협의 위원",
@@ -98,8 +99,20 @@ export function createDemo() {
   reserve(expenses[0]);
   me = users[5];
 
+  let planning: Promise<RequestApi> | undefined;
+  const api: RequestApi = async <T>(path:string, init?:RequestInit) => {
+    if (!path.startsWith("/api/v1/erp/planning/")) return workflow.api<T>(path,init);
+    const actor = me.id;
+    planning ??= import("../functions/budgetHost").then(({planningHost})=>
+      planningHost(church,state,()=>({
+        actor:me.id, view:true, edit:workflow.finance(), approve:!!(me.chair || me.superuser),
+      })));
+    const request = await planning;
+    if (actor !== me.id) throw Error("역할이 변경되었습니다.");
+    return request<T>(path,init);
+  };
   return {
-    api: workflow.api,
+    api,
     portal: <T>(op: string, data?: object) => {
       if (op === "logout") me = users[0];
       return workflow.portal<T>(op, data);

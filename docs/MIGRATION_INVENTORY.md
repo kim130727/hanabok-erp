@@ -292,3 +292,10 @@ adapters/app.tsx의 상단 브랜드 로고를 기존 임시 SVG에서 `design/h
 - H-02 금액·상신 검사와 공용 `functions/ledger.ts`를 재사용했다. 합성 예산 이관, 회차 산정(`functions/recurring.ts`), 결재·지급 필터와 모의 지급 수단·일자 입력을 추가했다.
 - [기존 계약](HANABOK_API_CONTRACTS.md)의 `PaymentsPort`는 유지한다. 확장 기능은 명시적으로 제공하는 포트에서만 사용한다. 지급 결과의 지출 ID·상태·금액·참조번호를 검증한다. 기존 필드가 없는 응답은 성공 처리하지 않으며 호스트 확인이 필요하다.
 - 새 의존성 없음. [검증 결과 및 잔여 항목](FEATURE_PARITY.md)과 [기획안](../todo/Hanabok_ERP_Church_Finance_Plan_v1.0.md) 참조. 운영 환경과 실제 지급·결재는 미검증이다.
+
+## H-04B · 2027-01-02
+
+- [기존 원장](../functions/ledger.ts)의 ExcelJS 읽기와 [합성 양식](../tests/budget-fixture.mjs)을 공유한다. [다년도 분석기](../functions/budgetWorkbook.ts)는 원본에 쓰지 않으며 수식은 저장된 결과와 상세 합계를 대조한다. 수식 재계산 엔진 없이 결과 누락·오류는 차단한다.
+- [편성 화면](../src/BudgetPanel.tsx)과 [모의 호스트](../functions/budgetHost.ts)는 데모에서 지연 로딩한다. 재정 ERP의 다년도 메뉴에서 편성 연도와 파일을 선택한다. 설정의 sheets에는 시트별 header, item, columns, totals를 지정한다. links의 관리!3 같은 키에 조직·부서·비목·계정·보고서 행을 연결한다. 만원은 소수 넷째 자리까지 원으로 환산한다.
+- 확정하면 기존 예산 원장에 집행 버전을 연결한다. 미리보기와 초안은 집행 대상에서 제외한다. 변경 번호와 파일 지문은 모의 호스트 수명 동안 유지된다. 새로고침 후 복구, 서버 트랜잭션과 다른 기기 간 중복 방지는 미검증이다.
+- 의존성·v1 계약 변경 없음. 기존 ExcelJS 지연 청크(939,996바이트)가 Vite 크기 경고의 원인이다. 분석기와 편성 화면을 별도 청크로 분리하고 경고 기준을 유지했다. [시험 및 호스트 계약](FEATURE_PARITY.md) 참조.

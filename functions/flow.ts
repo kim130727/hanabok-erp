@@ -1,4 +1,4 @@
-import { checkFilter, matchesApproval, checkPaymentInput, type PaymentInput, type ReviewPort } from "../src/paymentReview";
+import { approvalFields, checkFilter, matchesApproval, checkPaymentInput, type PaymentInput, type ReviewPort } from "../src/paymentReview";
 import { expenseAmounts } from "../src/expenseAmounts";
 import { status } from "../src/eapproval/api";
 import type { Detail, Member, Role, Operation } from "../src/eapproval/api";
@@ -94,7 +94,7 @@ export function createWorkflow(
       .map(l => Date.parse(l.acted_at!));
     const last = Math.max(...stamps);
     return Number.isFinite(last)
-      ? new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(last)
+      ? approvalFields({approvedAt:new Date(last).toISOString(),approvalStatus:"APPROVED"}).approved_on
       : undefined;
   }
   function view(d: Detail) {

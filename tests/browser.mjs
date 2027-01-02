@@ -227,6 +227,37 @@ try {
   await wait("1,100,000원");
   await click("예산 확정");
   await wait("예산이 확정");
+
+  const {comparisonBook}=await import("./budget-fixture.mjs");
+  const book=await comparisonBook(2029);
+  await role(7);
+  if (!await page.getByText("다년도 예산 · 대조 및 버전 관리",{exact:true}).isVisible())
+    await click("재정 ERP");
+  const panel="다년도 예산 · 대조 및 버전 관리";
+  const period=page.getByRole("combobox",{name:"편성 연도"});
+  await click(panel);
+  await period.selectOption("2029");
+  await page.getByLabel("다년도 XLSX 선택").setInputFiles({
+    name:"comparison.xlsx",
+    mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer:Buffer.from(await book.xlsx.writeBuffer()),
+  });
+  await wait("9시트 · 상세 61행 · 대조 80건");
+  await page.getByText("2028 결산예상",{exact:true}).first().waitFor();
+  await click("원본 정보와 대조 결과");
+  await wait("2028 결산예상 원본 / 재계산 / 차이");
+  await page.getByText("530,000 / 530,000 / 0",{exact:true}).first().waitFor();
+  await click("원본 정보와 대조 결과");
+  await click("검증한 초안 저장");
+  await wait("본예산 초안 · 변경 번호 1");
+  await click("다년도 예산 확정");
+  await wait("본예산 확정 · 변경 번호 2");
+  await period.selectOption("2030");
+  await click("전년도 확정본 복사");
+  await wait("본예산 초안 · 변경 번호 1");
+  await period.selectOption("2029");
+  await wait("본예산 확정 · 변경 번호 2");
+  await click(panel);
   await page.setViewportSize({ width: 390, height: 844 });
   for (const link of ["지급 대기함", "전자결재", "결재함", "재정 ERP"]) {
     await click(link);
@@ -241,7 +272,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "PASS browser payments, permissions, attachments, approval, expense, XLSX, mobile, offline",
+    "PASS browser payments, permissions, attachments, approval, expense, XLSX, multi-year confirmation and copy, mobile, offline",
   );
 } catch (e) {
   console.log(await page?.locator("body").innerText());

@@ -4,8 +4,10 @@ import { ApprovalSubmitModal } from "../../components/ApprovalSubmitModal";
 import { PaymentQueue } from "../../PaymentQueue";
 import type { PaymentsPort } from "../../../contracts/v1/ports";
 import { Tools, exportReport } from "../../Tools";
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Download, Plus, Upload } from "lucide-react";
+const BudgetPanel = lazy(() => import("../../BudgetPanel"));
+
 type ApiRequest = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 interface BudgetVersionItem {
@@ -80,6 +82,7 @@ export default function ErpWorkspace({
   extendedTerms?: boolean;
   initialSubTab?: "budget" | "payments" | "recurring" | "donations" | "accounting";
 }) {
+  const [planning, showPlanning] = useState(false);
   const [batch, setBatch] = useState<number>();
   const [target, setTarget] = useState<ExpenseItem>();
   const [refresh, setRefresh] = useState(0);
@@ -568,6 +571,12 @@ export default function ErpWorkspace({
           </div>
         </div>
 
+        {extendedTerms && subTab === "budget" && (
+          <details className="min-w-0 rounded-xl bg-slate-50 p-3" onToggle={e=>showPlanning(e.currentTarget.open)}>
+            <summary className="cursor-pointer text-sm font-bold text-indigo-800">다년도 예산 · 대조 및 버전 관리</summary>
+            {planning && <Suspense fallback="예산 화면 준비 중…"><BudgetPanel api={apiRequest} refresh={loadAll}/></Suspense>}
+          </details>
+        )}
         {subTab !== "payments" && (
           <Tools
             extendedTerms={extendedTerms}

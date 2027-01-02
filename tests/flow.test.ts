@@ -418,31 +418,7 @@ test("H02: approval needs a document, legacy submit must be verifiable", async (
   await assert.rejects(checkExpenseAction(lookup,{status:"UNSUPPORTED"},id));
 });
 
-async function churchBudget() {
-  const book = new Excel.Workbook();
-  const summary = book.addWorksheet("예산안 총괄표");
-  summary.addRows([["2027 예산"],["분류","항목","금액"],["수입","합계",80000],
-    ["관리","월세관리비",20000],["지출","합계",530000]]);
-  const groups: [string,number][] = [
-    ["수입예산",8],["관리",7],["재정",15],["선교",4],["가족",4],["예배",4],["교육",13],["기타",6],
-  ];
-  for (const [name, count] of groups) {
-    const sheet = book.addWorksheet(name);
-    const income = name === "수입예산";
-    sheet.addRow(["2027년 " + name + " 예산"]);
-    const columns = ["비목","2025 결산","2026 예산","2026 결산예상","2027 예산","증감"];
-    sheet.addRow(income ? columns : ["구분",...columns]);
-    for (let i=0; i<count; i++) {
-      if (income && i===3) sheet.addRow(["소계"]);
-      const title = name==="관리" && i<2 ? ["월세","관리비"][i] : "합성"+i;
-      const values = [title,1,2,3,i===1?"10,000":10000,9998];
-      sheet.addRow(income ? values : [name==="교육" ? (i<6?"교육1":"교육2") : name,...values]);
-    }
-    sheet.addRow(income ? ["합계",0,0,0,50000] : ["","계",0,0,0,count*10000]);
-    if (name==="재정") sheet.addRow(["","사례비 총액",0,0,0,80000]);
-  }
-  return new File([await book.xlsx.writeBuffer() as ArrayBuffer],"synthetic.xlsx");
-}
+import {churchBudget} from "./budget-fixture.mjs";
 test("H04A: nine sheets, 61 detail rows, no aggregate duplication, import only once", async () => {
   const file = await churchBudget();
   const d = createDemo();
@@ -591,4 +567,251 @@ test("H04A: no success with a missing or mismatched host receipt",()=>{
     assert.throws(()=>checkPaymentReceipt(result,31,10,"r"));
   }
   checkPaymentReceipt({expense,payment},31,10,"r");
+});
+
+import { comparisonBook, xlsx } from "./budget-fixture.mjs";
+import { inspectWorkbook, wonCell } from "../functions/budgetWorkbook";
+import { planningHost } from "../functions/budgetHost";
+import { emptyState } from "../functions/flow";
+import { change, headings, report, standardTemplate, sum, type PlanList, type Preview, type Plan } from "../src/budgetPlan";
+import type { RequestApi } from "../src/workspace";
+
+function budgetClient(api: RequestApi, year=2027, church="demo") {
+  const path=(action:string)=>"/api/v1/erp/planning/"+action+"?year="+year+"&church="+church;
+  const post=<T=Plan>(action:string,payload:object) => api<T>(path(action),{
+    method:"POST",body:payload instanceof FormData?payload:JSON.stringify(payload),
+  });
+  return {post,list:()=>api<PlanList>(path("list")),upload:(file:File)=>{
+    const body=new FormData();body.set("file",file);return post<Preview>("preview",body);
+  }};
+}
+test("H04B: real 9-sheet XLSX and all four totals reconcile in two fiscal years",async()=>{
+  for (const year of [2027,2029]) {
+    const book=await comparisonBook(year);
+    const file=await xlsx(book), before=await file.arrayBuffer();
+    const p=await inspectWorkbook(file,year,standardTemplate,"synthetic");
+    assert.deepEqual(p.errors,[]);
+    assert.deepEqual(await file.arrayBuffer(),before);
+    assert.equal(p.sheets.length,9);
+    assert.equal(p.lines.length,61);
+    assert.equal(p.checks.length,80);
+    assert.ok(p.checks.every(c=>Object.values(c.difference).every(n=>n===0)));
+    assert.ok(p.sheets.every(s=>s.title.includes(String(year)) && s.merges.length));
+    assert.ok(p.sheets.slice(1).every(s=>s.formulas.length===1));
+    assert.equal(p.sheets.find(s=>s.name==="교육")?.unit,"만원");
+    assert.deepEqual(sum(p.lines.filter(l=>l.direction==="INCOME")),
+      {closed:8000,previous:16000,forecast:24000,budget:80000});
+    assert.deepEqual(sum(p.lines.filter(l=>l.direction==="EXPENSE")),
+      {closed:53000,previous:106000,forecast:159000,budget:530000});
+    assert.deepEqual(sum(p.lines),{closed:61000,previous:122000,forecast:183000,budget:610000});
+    assert.equal(headings(year).previous,year-1+" 예산");
+    const line=p.lines.find(l=>l.key==="교육!4")!;
+    assert.deepEqual([line.closed,line.actual,line.forecast,line.previous,line.budget],[1000,1500,3000,2000,10000]);
+    assert.deepEqual(change(line),{delta:8000,rate:"400.00%"});
+    assert.equal(change({...line,previous:0}).rate,"신규");
+    assert.equal(change({...line,previous:0,budget:0}).rate,"변동 없음");
+    assert.equal(report(p.lines).find(r=>r.name.endsWith("월세관리비"))?.budget,20000);
+    assert.equal(report(p.lines).reduce((n,r)=>n+r.budget,0),610000);
+    assert.ok((await inspectWorkbook(file,year+1,standardTemplate,"x")).errors.length);
+  }
+});
+
+test("H04B: exact conversion, blank, zero and rejected results block saves",async()=>{
+  assert.equal(wonCell("1,200.0001","만원"),12000001);
+  assert.equal(wonCell(0,"원"),0);
+  assert.equal(wonCell("","원"),null);
+  for(const value of [-1,"1,00","0.00001",Infinity,"1e5","9007199254740992"])
+    assert.throws(()=>wonCell(value,"만원"));
+  assert.throws(()=>wonCell("1","천원"));
+  const book=await comparisonBook();
+  book.getWorksheet("관리").getCell("F3").value=null;
+  book.getWorksheet("관리").getCell("F4").value=0;
+  book.getWorksheet("관리").getCell("F5").value=-1;
+  book.getWorksheet("관리").getCell("F6").value={formula:"1/0",result:{error:"#DIV/0!"}};
+  book.getWorksheet("관리").getCell("F7").value={formula:"1+1"};
+  book.getWorksheet("관리").getCell("B8").value="관리비";
+  book.getWorksheet("기타").getCell("A1").value="단위: 천원";
+  book.getWorksheet("재정").getCell("B4").value=null;
+  const d=budgetClient(createDemo().api);
+  const p=await d.upload(await xlsx(book));
+  assert.equal(p.lines.find(l=>l.key==="관리!3")!.budget,null);
+  assert.equal(p.lines.find(l=>l.key==="관리!4")!.budget,0);
+  for(const reason of ["미입력","금액","수식","중복","단위","비목 누락","대조 오류"])
+    assert.ok(p.errors.some(e=>e.includes(reason)),reason);
+  await assert.rejects(d.post("save",{digest:p.digest}));
+  assert.equal((await d.list()).plans.length,0);
+});
+
+test("H04B: custom columns, reference rows, department and account mapping",async()=>{
+  const book=new Excel.Workbook(), sheet=book.addWorksheet("부서표");
+  sheet.addRows([["부서 입력 (단위: 만원)"],["사업","편성","전년","결산","예상"],
+    ["A","0.0001",0,0,0],["부서 집계","0.0001",0,0,0],["참고",10,0,0,0]]);
+  const file=await xlsx(book);
+  const template=structuredClone(standardTemplate);
+  template.sheets["부서표"]={header:2,item:"A",columns:{closed:"D",previous:"C",forecast:"E",budget:"B"},
+    totals:{4:"합계",5:"제외"},organization:"교육위원회"};
+  template.links["부서표!3"]={department:"교육2",account:"임차료",report:"시설"};
+  const p=await inspectWorkbook(file,2028,template,"x");
+  assert.deepEqual(p.errors,[]);
+  assert.equal(p.lines.length,1);
+  assert.deepEqual([p.lines[0].budget,p.lines[0].department,p.lines[0].account],[1,"교육2","임차료"]);
+  template.sheets["부서표"].item="B";
+  assert.ok((await inspectWorkbook(file,2028,template,"x")).errors.length);
+});
+
+test("H04B: concurrent imports and confirmation, reservations, snapshots, edits and copies",async()=>{
+  const demo=createDemo("a"), api=demo.api, client=budgetClient(api,2027,"a");
+  const file=await xlsx(await comparisonBook());
+  const attempts=await Promise.allSettled([client.upload(file),client.upload(file)]);
+  assert.equal(attempts.filter(x=>x.status==="fulfilled").length,1);
+  const p=(attempts.find(x=>x.status==="fulfilled") as PromiseFulfilledResult<Preview>).value;
+  assert.deepEqual(p.errors,[]);
+  assert.equal((await client.list()).pending?.digest,p.digest);
+  const legacy=new FormData();
+  legacy.set("year","2027");legacy.set("file",file);
+  await assert.rejects(api("/api/v1/erp/budget-imports/",{method:"POST",body:legacy}),/동일/);
+  p.lines[0].budget=1;
+  const create=()=>client.post("save",{digest:p.digest});
+  const draft=await create();
+  await assert.rejects(create());
+  await assert.rejects(client.upload(file));
+  assert.deepEqual(sum(draft.lines),{closed:61000,previous:122000,forecast:183000,budget:610000});
+  const initial={id:draft.id,revision:1};
+  const edit=(changes:object[])=>client.post("edit",{...initial,reason:"합성 조정",changes});
+  await assert.rejects(edit([{key:"관리!3",budget:1},{key:"관리!4",budget:-1}]));
+  assert.deepEqual((await client.list()).plans[0],draft);
+  const updated=await edit([{key:"관리!3",budget:12000}]);
+  await assert.rejects(edit([{key:"관리!3",budget:0}]),/409/);
+  assert.equal(updated.events[1].changes[0].before.budget,10000);
+  const confirm=()=>client.post("confirm",{id:draft.id,revision:2});
+  await assert.rejects(confirm(),/권한/);
+  demo.switchUser(3);
+  await assert.rejects(edit([{key:"관리!3",budget:0}]),/권한/);
+  const results=await Promise.allSettled([confirm(),confirm()]);
+  assert.equal(results.filter(r=>r.status==="fulfilled").length,1);
+  const original=(await client.list()).plans[0];
+  assert.equal(original.status,"CONFIRMED");
+  const get=async(id:number)=>api<any>("/api/v1/erp/budgets/?version_id="+id);
+  const ledger=await get(original.versionId!);
+  assert.equal(ledger.lines.reduce((n:number,l:any)=>n+l.amount,0),612000);
+  demo.switchUser(6);
+  const base={id:original.id,revision:original.revision};
+  await assert.rejects(client.post("edit",{...base,reason:"수정",changes:[{key:"관리!3",budget:0}]}));
+  const config=await client.list();
+  config.template.links["관리!3"]={department:"새 조직",item:"새 월세",account:"새 계정"};
+  await client.post("template",{template:config.template,revision:config.templateRevision});
+  await assert.rejects(client.post("template",{template:config.template,revision:config.templateRevision}),/409/);
+  const next=budgetClient(api,2028,"a");
+  const copy=await next.post("copy",base);
+  const rent=copy.lines.find(l=>l.key==="관리!3")!;
+  assert.deepEqual([rent.item,rent.department,rent.previous,rent.budget,rent.forecast],["새 월세","새 조직",12000,12000,null]);
+  assert.equal((await next.list()).plans.length,1);
+  await assert.rejects(next.post("copy",base));
+  await assert.rejects(next.post("edit",{...base,reason:"다른 연도",changes:[]}));
+  const supplement=await client.post("supplement",base);
+  const revised=await client.post("edit",{id:supplement.id,revision:1,reason:"증액",changes:[{key:"관리!3",budget:15000}]});
+  demo.switchUser(3);
+  const confirmed=await client.post("confirm",{id:revised.id,revision:2});
+  assert.equal(confirmed.kind,"SUPPLEMENT");
+  assert.equal(sum(confirmed.lines).budget,615000);
+  assert.equal((await get(confirmed.versionId!)).lines.reduce((n:number,l:any)=>n+l.amount,0),615000);
+  assert.deepEqual((await client.list()).plans[0],original);
+  assert.deepEqual((await get(original.versionId!)).lines,ledger.lines);
+  assert.equal((await next.list()).plans.length,1);
+});
+
+test("H04B: bound church, year and role cannot be replaced in direct API calls",async()=>{
+  const a=createDemo("a"),b=createDemo("b");
+  const ca=budgetClient(a.api,2027,"a"),cb=budgetClient(b.api,2027,"b");
+  const template=structuredClone(standardTemplate);
+  template.name="가상 교회 A";
+  await ca.post("template",{template,revision:1});
+  assert.equal((await ca.list()).template.name,template.name);
+  assert.equal((await cb.list()).template.name,standardTemplate.name);
+  await assert.rejects(budgetClient(a.api,2027,"b").list());
+  await assert.rejects(ca.post("template",{church:"b",template,revision:2}));
+  const file=await xlsx(await comparisonBook());
+  const prepared=await ca.upload(file);
+  await assert.rejects(cb.post("save",{digest:prepared.digest}));
+  const plan=await ca.post("save",{digest:prepared.digest});
+  await assert.rejects(cb.post("edit",{id:plan.id,revision:1,changes:[]}));
+  assert.equal((await cb.list()).plans.length,0);
+  a.switchUser(1);
+  assert.equal((await ca.list()).plans.length,1);
+  await assert.rejects(ca.post("template",{template,revision:2,approve:true}));
+  await assert.rejects(ca.upload(file));
+  await assert.rejects(ca.post("confirm",{id:plan.id,revision:1}));
+  const scoped=planningHost("c",emptyState(),year=>({actor:1,view:year===2028,edit:true,approve:false}));
+  await assert.rejects(budgetClient(scoped,2027,"c").list());
+  await assert.rejects(budgetClient(scoped,2027,"c").upload(file));
+  assert.equal((await budgetClient(scoped,2028,"c").list()).plans.length,0);
+});
+
+import { approvalFields } from "../src/paymentReview";
+test("H04B: OS H02 timestamps, department keys and incompatible receipts",()=>{
+  const data={departmentId:"education",approvalStatus:"APPROVED",approvedAt:"2027-01-01T15:01:00Z",
+    paidAt:"2027-01-05T01:23:00Z",status:"PAID",amount:100,paidAmount:100};
+  assert.deepEqual(approvalFields(data),{department_id:"education",approved_on:"2027-01-02"});
+  assert.ok(matchesApproval(approvalFields(data),{...emptyFilter,department:"education"}));
+  assert.throws(()=>checkPaymentReceipt({code:"UNSUPPORTED",expense:{id:31,status:"PAID"},
+    payment:{amount:100,reference:"ref",expenseId:31}},31,100,"ref"));
+  for(const patch of [{approvalStatus:"REJECTED"},{approvedAt:undefined},{approvedAt:"2027-02-29T00:00:00Z"}])
+    assert.equal(approvalFields({...data,...patch}).approved_on,undefined);
+  for (const result of [{expense:data},{error:"거부"},{code:"UNSUPPORTED"},{ok:true}])
+    assert.throws(()=>checkPaymentReceipt(result,31,100,"ref"));
+});
+
+test("H04B: reject missing summary and verify source row reconciliation",async()=>{
+  const book=await comparisonBook();
+  const file=await xlsx(book);
+  const d=budgetClient(createDemo().api);
+  const p=await d.upload(file);
+  assert.deepEqual(p.errors,[]);
+  for (const [sheet,row,n] of [["수입예산",12,8],["관리",10,7],["교육",16,13],
+    ["예산안 총괄표",11,8],["예산안 총괄표",12,2],["예산안 총괄표",18,7],
+    ["예산안 총괄표",56,6],["예산안 총괄표",64,7],["예산안 총괄표",72,53],["예산안 총괄표",73,-45]] as const) {
+    const ref=p.checks.find(c=>c.sheet===sheet && c.row===row)!;
+    assert.deepEqual(ref.original,ref.calculated);
+    assert.equal(ref.original.budget,10000*n,sheet+"!"+row);
+  }
+  await d.post("cancel",{digest:p.digest});
+  await assert.rejects(d.post("save",{digest:p.digest}));
+  assert.equal((await d.upload(file)).digest,p.digest);
+  await d.post("cancel",{digest:p.digest});
+  book.removeWorksheet(book.worksheets[0].id);
+  const bad=await d.upload(await xlsx(book));
+  assert.ok(bad.errors.includes("예산 총괄표 누락"));
+  await assert.rejects(d.post("save",{digest:bad.digest}));
+});
+
+test("H04B: pending reservations and execution floor protect active version on failed supplements",async()=>{
+  const state=emptyState();
+  const apiForCopy=planningHost("demo",state,()=>({actor:7,view:true,edit:true,approve:true}));
+  const client=budgetClient(apiForCopy);
+  const p=await client.upload(await xlsx(await comparisonBook()));
+  const draft=await client.post("save",{digest:p.digest});
+  const base=await client.post("confirm",{id:draft.id,revision:1});
+  const sup=await client.post("supplement",{id:base.id,revision:2});
+  const current=state.versions.find(v=>v.id===base.versionId)!;
+  const rent=current.lines.find(l=>l.item_code==="관리!3")!;
+  rent.reserved_amount=1000;
+  const confirm=(revision:number)=>client.post("confirm",{id:sup.id,revision});
+  await assert.rejects(confirm(1),/미지급/);
+  rent.reserved_amount=0;
+  rent.executed_amount=1000;
+  const edit=(revision:number,budget:number)=>client.post("edit",{id:sup.id,revision,reason:"합성",changes:[{key:"관리!3",budget}]});
+  await edit(1,999);
+  await assert.rejects(confirm(2),/집행액/);
+  assert.equal(current.status,"ACTIVE");
+  assert.equal((await client.list()).plans[1].status,"DRAFT");
+  await edit(2,11000);
+  const approved=await confirm(3);
+  assert.equal(current.status,"CLOSED");
+  const after=state.versions.find(v=>v.id===approved.versionId)!.lines.find(l=>l.item_code==="관리!3")!;
+  assert.equal(after.available_amount,10000);
+  assert.equal(after.executed_amount,1000);
+  const next=budgetClient(apiForCopy,2028);
+  await assert.rejects(next.post("copy",{id:base.id,revision:2}),/409/);
+  const copied=await next.post("copy",{id:approved.id,revision:approved.revision});
+  assert.equal(copied.lines.find(l=>l.key==="관리!3")!.actual,1000);
 });

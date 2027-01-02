@@ -9,6 +9,13 @@ export type Row = {
   direction: "EXPENSE" | "INCOME";
   basis_note: string;
 };
+export async function readBudgetBook(file: File) {
+  const { Workbook } = (await import("exceljs")).default;
+  const wb = new Workbook();
+  await wb.xlsx.load(await file.arrayBuffer());
+  return wb;
+}
+
 export async function parseSheet(file: File) {
   check(
     file.size <= 10485760 && /\.(xlsx|csv)$/i.test(file.name),
@@ -100,9 +107,7 @@ export async function parseSheet(file: File) {
     check(!quoted, "CSV 따옴표를 확인하세요.");
     add(file.name, data);
   } else {
-    const { Workbook } = (await import("exceljs")).default;
-    const wb = new Workbook();
-    await wb.xlsx.load(await file.arrayBuffer());
+    const wb = await readBudgetBook(file);
     // Recognize the documented layout by its sheets, never by a filename alone.
     const church = ["총괄", "수입예산", "관리", "재정", "선교", "가족", "예배", "교육", "기타"]
       .every(label => wb.worksheets.some(s => compact(s.name).includes(label)));
@@ -144,6 +149,7 @@ export async function parseSheet(file: File) {
 }
 
 export interface LedgerState {
+  planningImports?: Set<string>;
   versions: {
     id: number;
     fiscal_year: number;
@@ -153,6 +159,7 @@ export interface LedgerState {
     status_label: string;
     lines: BudgetLineItem[];
     source?: number;
+    planId?: string;
   }[];
   funds: any[];
   donations: any[];
@@ -245,6 +252,8 @@ export function ledger(
     if (route === "budget-versions" && post && action === "approve") {
       const v = byId(id);
       check((manage || chair) && v.status === "DRAFT");
+      check(!versions.some(item=>item.fiscal_year===Number(v.fiscal_year) && item.status==="ACTIVE" && item.planId),
+        "다년도 확정본 변경은 추경으로 진행하세요.");
       const batch = batches.find((b) => b.id === v.source);
       check(
         !batch?.rows.some(
@@ -265,6 +274,7 @@ export function ledger(
     if (route === "recurring" && !post) return { schedules: structuredClone(schedules) };
     switch (route) {
       case "budgets": {
+        serial = Math.max(serial,...versions.flatMap(v=>v.lines.map(l=>l.id)));
         check(b.lines.length, "예산 과목이 필요합니다.");
         if (b.source_import_batch_id != null) {
           const source = batches.find(x => x.id === b.source_import_batch_id);
@@ -292,7 +302,7 @@ export function ledger(
         }
         const version: LedgerState["versions"][number] = {
           id: versions.length + 1,
-          fiscal_year: b.year,
+          fiscal_year: Number(b.year),
           title: b.title,
           status: "DRAFT",
           status_label: "초안",
@@ -319,7 +329,7 @@ export function ledger(
         const file = b.get("file") as File;
         const parsed = await parseSheet(file);
         const key =
-          b.get("year") +
+          (Number(b.get("year")) || b.get("year")) +
           "-" +
           Array.from(
             new Uint8Array(
@@ -327,7 +337,7 @@ export function ledger(
             ),
           ).join(".");
         check(
-          !batches.some((x) => x.key === key),
+          !state.planningImports?.has(key) && !batches.some((x) => x.key === key),
           "동일한 예산 파일이 이미 등록되었습니다.",
         );
         const batch = {
