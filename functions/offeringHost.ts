@@ -85,6 +85,7 @@ export function offeringHost(
   access: Access,
   members: Members,
   issued: Issued = () => undefined,
+  session?:()=>import("./receiptHost").Session,
 ): RequestApi {
   let revision = 0,
     seq = 0;
@@ -92,6 +93,7 @@ export function offeringHost(
     history: Closing[] = [],
     donors: Donor[] = [],
     types = [...categories];
+  let center:ReturnType<typeof import("./receiptHost").receiptHost>|undefined;
   const files = new Set<string>(),
     requests = new Set<string>();
   const previews = new Map<number, { preview: Preview; revision: number }>();
@@ -141,6 +143,7 @@ export function offeringHost(
           amount: allocations.reduce((n: number, a: Distribution) => n + a.amount, 0),
           anonymous: !!legacy.is_anonymous,
           payer: legacy.donor_label,
+          ambiguous: !legacy.external,
           external,
           method: legacy.method ?? "현금",
           service: legacy.service ?? "기존 헌금",
@@ -182,7 +185,14 @@ export function offeringHost(
         rights,
         types,
         closed: locked(week),
-        rows: weekRows.map(visible),
+        rows: weekRows.map(r=>{
+          const row=visible(r);
+          if(center){
+            row.correction=center.pendingCorrection(r);
+            row.receipt=row.correction?"정정 대기":r.allocations.some(a=>a.eligibility==="검토 대기")?"검토 대기":"개인 발급 제외";
+          }
+          return row;
+        }),
         summary: summarize(weekRows),
         donors: rights.edit ? donors : [],
         members: rights.edit ? members(church).map((m) => ({ id: m.id, name: mask(m.name) })) : [],
@@ -261,7 +271,7 @@ export function offeringHost(
       return d.id;
     };
     const issue = (r: RecordRow) => {
-      const receipt = issued(church, r.id);
+      const receipt = issued(church, r.id) ?? center?.issued(r.id);
       if (receipt) r.correction = receipt;
     };
     const distribute = (r: RecordRow, a: Distribution) => {
@@ -328,6 +338,7 @@ export function offeringHost(
           returned: 0,
           allocations: [],
           candidates,
+          ambiguous:input.ambiguous===true,
           status: "확인 대기",
           receipt: "개인 발급 제외",
           source: action === "import" ? input.source : undefined,
@@ -405,7 +416,12 @@ export function offeringHost(
         // Use the unallocated remainder first, then unwind newest allocations.
         let undo = Math.max(0, amount - remaining(r));
         const moved: Distribution[] = [];
-        for (const a of [...r.allocations].reverse()) {
+        const available=r.allocations.filter(a=>a.amount>0);
+        const selected=available.find(a=>a.id===b.allocation);
+        if(!split&&undo&&(b.allocation||available.length>1&&(center?.issued(r.id)||available.some(a=>a.fund||a.purpose)))){
+          check(selected&&selected.amount>=undo,"반환 대상 배분과 금액을 확인하세요.");
+        }
+        for (const a of selected&&!split?[selected]:[...r.allocations].reverse()) {
           if (!undo) break;
           const n = Math.min(a.amount, undo);
           if (!n) continue;
@@ -472,5 +488,15 @@ export function offeringHost(
     previews.clear();
     return { revision };
   }
-  return async <T>(url: string, init?: RequestInit) => clone(await handle(url, init)) as T;
+  return async <T>(url: string, init?: RequestInit) => {
+    if(url.startsWith("/api/v1/erp/receipts/")){
+      check(session);
+      const actor=session().actor;
+      const {receiptHost}=await import("./receiptHost");
+      check(session().actor===actor);
+      center??=receiptHost(church,()=>({records,donors,history,revision}),session);
+      return center.api<T>(url,init);
+    }
+    return clone(await handle(url,init)) as T;
+  };
 }

@@ -15,7 +15,7 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck && tsx --test tests/hanabok.test.mjs tests/flow.test.ts tests/offerings.test.ts",
+    "test": "npm run typecheck && tsx --test tests/hanabok.test.mjs tests/flow.test.ts tests/offerings.test.ts tests/receipts.test.ts",
     "build": "vite build --mode lib && tsc -p tsconfig.lib.json",
     "build:demo": "vite build",
     "test:browser": "node tests/browser.mjs",

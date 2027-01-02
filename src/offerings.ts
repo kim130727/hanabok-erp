@@ -66,6 +66,7 @@ export type RecordRow = Entry & {
   status: "확인 대기" | "확인 완료" | "보류";
   donor?: string;
   review?: Event;
+  ambiguous?: boolean;
   correction?: string;
   receipt: "검토 대기" | "개인 발급 제외" | "정정 대기";
 };

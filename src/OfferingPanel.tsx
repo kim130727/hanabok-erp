@@ -410,6 +410,7 @@ function Week({ week, api, refresh }: Props & { week: string }) {
                     className={layout}
                     onSubmit={submit("refund", (f) => ({
                       ...reason(f),
+                      allocation:f.get("allocation"),
                       amount: Number(f.get("amount")),
                       date: f.get("date"),
                     }))}
@@ -425,6 +426,10 @@ function Week({ week, api, refresh }: Props & { week: string }) {
                         defaultValue={today() < row.date ? row.date : today()}
                       />
                     </label>
+                    <label>반환 대상 배분 <select className={input} name="allocation">
+                    <option value="">미배분 우선 · 복수 지정/발급분은 직접 선택</option>
+                    {row.allocations.filter(a=>a.amount).map(a=><option key={a.id} value={a.id}>{a.type} {a.id} · {won(a.amount)}</option>)}
+                    </select></label>
                     {number("amount", "반환액")}
                     {text("reason", "반환 사유")}
                     <button className={button}>반환 기록</button>

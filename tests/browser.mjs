@@ -283,7 +283,10 @@ try {
   await pick("type","선교헌금");await fill("amount","100000");await click("배분 저장");
   await show("미배분 잔액 0원");
   await fill("name","합성방문");await click("기부자 등록");
-  await area.locator('[name="donor"]').selectOption({index:1});
+  await area.locator('[name="donor"] option').nth(1).waitFor({state:"attached"});
+  await area.getByLabel("기부자 구분").selectOption({label:"교인"});
+  await area.getByLabel("교인 참조").selectOption("101");await click("기부자 등록");
+  await area.locator('[name="donor"]').selectOption({index:2});
   await pick("status","확인 완료");await area.getByLabel("확인 근거").fill("합성 증빙");
   await click("기부자 확인 저장");await show("검토 대기");
   await click("수납 재조회");await show("확인 완료");
@@ -301,6 +304,62 @@ try {
   await show("마감 완료");
   assert.equal(await page.getByText("처리 권한이 없습니다.",{exact:true}).count(),0);
   assert.equal(await area.getByRole("button",{name:"정정 재개"}).count(),0);
+  const centerTitle="기부금영수증 발급센터";
+  const center=page.getByRole("region",{name:centerTitle});
+  const step=t=>center.getByText(t,{exact:false}).first().waitFor({timeout:12000});
+  const press=t=>center.getByRole("button",{name:t,exact:true}).click();
+  async function enterCenter(n){
+    await role(n);
+    if(!await page.getByRole("button",{name:centerTitle}).isVisible())await click("재정 ERP");
+    await page.getByRole("button",{name:centerTitle}).click();
+    await center.getByLabel("기부 귀속연도").selectOption("2029");
+    await step("2029년 ·");
+  }
+  await enterCenter(6);
+  await step("배분 200,000원");
+  await click("발급단체 및 연도별 설정");
+  await center.getByLabel("단체명").fill("합성 단체");
+  await center.getByLabel("담당자").fill("검토 6");
+  await center.getByLabel("자격 증빙 참조").fill("TEST-01");
+  await center.getByLabel("모의 자격 확인").check();
+  await press("단체 설정 저장");await step("모의 자격 확인 ·");
+  await center.getByLabel("대상 판정").selectOption({label:"대상"});
+  await center.getByLabel("판정 근거").fill("모의 확인");await press("판정 저장");
+  await step("판정 대상 ·");
+  await enterCenter(1);
+  await press("영수증 신청");await step("신청 접수");
+  await enterCenter(4);
+  await press("모의 발급 승인");await step("발급 승인");
+  await enterCenter(6);
+  await press("승인분 묶음 생성");
+  const dataEvent=page.waitForEvent("download");
+  await press("모의 파일 다운로드");
+  const mockFile=await dataEvent;
+  const data=JSON.parse(await (await import("node:fs/promises")).readFile(await mockFile.path(),"utf8"));
+  assert.equal(data.count,1);assert.equal(data.total,200000);
+  await press("결과 대기로 전환");await step("발급 결과 대기");
+  Object.assign(data.rows[0],{status:"성공",external:"MOCK-1"});
+  await center.getByLabel("모의 결과 JSON").setInputFiles({name:"TEST-result.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(data))});
+  await step("결과 반영 1건");await step("발급 발급 완료");
+  for(const kind of ["정정","취소"]){
+    if(kind==="취소")await enterCenter(6);
+    await center.getByLabel("변경 구분").selectOption({label:kind});
+    await center.getByLabel("정정 후 금액").fill("150000");
+    const changeForm=center.locator("form").filter({has:page.getByText("정정·취소 요청",{exact:true})});
+    await changeForm.locator('[name="reason"]').fill("모의 요청");
+    await changeForm.locator('[name="proof"]').fill("TEST-02");
+    await press("정정·취소 요청");await step(kind+" 요청 ·");
+    await enterCenter(4);
+    await center.getByLabel("처리 결과").selectOption({label:"확인"});
+    await center.locator('[name="reason"]').fill("모의 확인");
+    await center.locator('[name="proof"]').fill("TEST-03");
+    await press("정정·취소 결과 반영");await step(kind==="정정"?"현재 150,000원":"현재 0원");
+  }
+  await enterCenter(1);await step("발급 취소");
+  await page.setViewportSize({width:390,height:844});
+  await step("본인 조회");
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"receipt overflow");
+  await enterCenter(2);await step("해당 내역이 없습니다.");
   await role(6);
   await page.setViewportSize({ width: 390, height: 844 });
   for (const link of ["지급 대기함", "전자결재", "결재함", "재정 ERP"]) {
@@ -316,7 +375,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "PASS browser payments, permissions, attachments, approval, expense, XLSX, multi-year confirmation and copy, giving, mobile, offline",
+    "PASS browser payments, permissions, attachments, approval, expense, XLSX, multi-year confirmation and copy, giving, receipts, mobile, offline",
   );
 } catch (e) {
   // Do not dump entered ledger fields into test logs.

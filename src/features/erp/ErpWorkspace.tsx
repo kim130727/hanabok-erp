@@ -6,6 +6,7 @@ import type { PaymentsPort } from "../../../contracts/v1/ports";
 import { Tools, exportReport } from "../../Tools";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Download, Plus, Upload } from "lucide-react";
+const ReceiptPanel=lazy(()=>import("../../ReceiptPanel"));
 const OfferingPanel = lazy(() => import("../../OfferingPanel"));
 const BudgetPanel = lazy(() => import("../../BudgetPanel"));
 
@@ -112,7 +113,7 @@ export default function ErpWorkspace({
 
   // 확장 탭 상태 (지급 대기함 + ERP-04/05/06)
   const [subTab, setSubTab] = useState<
-    "budget" | "payments" | "recurring" | "donations" | "accounting"
+    "budget" | "payments" | "recurring" | "donations" | "accounting" | "receipts"
   >(initialSubTab ?? "budget");
   const [schedules, setSchedules] = useState<
     Array<{
@@ -589,7 +590,8 @@ export default function ErpWorkspace({
             {planning && <Suspense fallback="예산 화면 준비 중…"><BudgetPanel api={apiRequest} refresh={loadAll}/></Suspense>}
           </details>
         )}
-        {subTab !== "payments" && (
+        {extendedTerms && subTab==="receipts"&&<Suspense fallback="발급센터 준비 중…"><ReceiptPanel api={apiRequest}/></Suspense>}
+        {subTab !== "payments" && subTab !== "receipts" && (
           <Tools
             extendedTerms={extendedTerms}
             batchYear={batchYear}
@@ -627,6 +629,7 @@ export default function ErpWorkspace({
               ...(paymentsPort ? ([["payments", "지급 대기함"]] as const) : []),
               ["recurring", "정기지출 (ERP-04)"],
               ["donations", "헌금 · 지정기금 (ERP-05)"],
+              ...(extendedTerms?([["receipts","기부금영수증 발급센터"]] as const):[]),
               ["accounting", "복식부기 · 은행대사 (ERP-06)"],
             ] as const
           ).map(([key, label]) => (
