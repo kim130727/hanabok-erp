@@ -1,3 +1,4 @@
+import {openPeriod} from "./period";
 import type { RequestApi } from "../src/workspace";
 import type { LedgerState } from "./ledger";
 import { validDay } from "../src/financeDates";
@@ -94,6 +95,7 @@ export function offeringHost(
     donors: Donor[] = [],
     types = [...categories];
   let center:ReturnType<typeof import("./receiptHost").receiptHost>|undefined;
+  if(state.control)state.control.giving=()=>({rows:records,weeks:history,receipts:id=>center?.amounts(id)??{valid:0,pending:0}});
   const files = new Set<string>(),
     requests = new Set<string>();
   const previews = new Map<number, { preview: Preview; revision: number }>();
@@ -251,6 +253,7 @@ export function offeringHost(
     check(!requests.has(key), "중복 요청입니다.");
     check(b.revision === revision, "409 원장이 변경됐습니다. 다시 조회하세요.");
     check(action === "reopen" ? locked(week) : !locked(week), "마감 상태를 확인하세요.");
+    if(action!=="donor"&&action!=="type")for(const r of weekRows)openPeriod(state,r.date);
     const rows = clone(records),
       nextHistory = clone(history);
     const nextDonors = clone(donors),
@@ -321,7 +324,7 @@ export function offeringHost(
       check(Array.isArray(inputs) && inputs.length && inputs.length <= 3000, "수납 행 확인");
       const external = new Set(rows.map((r) => r.external));
       for (const input of inputs) {
-        const e = validate(input);
+        const e = validate(input);openPeriod(state,e.date);
         check(
           !locked(weekOf(e.date)) && (action === "import" || weekOf(e.date) === week),
           "수납 주간 확인",
@@ -411,7 +414,7 @@ export function offeringHost(
           ev.donor = findDonor();
         } else {
           check(validDay(b.date) && b.date >= r.date, "반환일 확인");
-          ev.date = b.date;
+          openPeriod(state,b.date);ev.date = b.date;
         }
         // Use the unallocated remainder first, then unwind newest allocations.
         let undo = Math.max(0, amount - remaining(r));

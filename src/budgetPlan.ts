@@ -103,7 +103,11 @@ export interface Preview {
     difference: Amounts;
   }[];
 }
+export type Organization={id:number;name:string;committee:string;from:string;to?:string};
 export interface Plan {
+  review?:{status:"제출"|"반려"|"검토"|"승인";unit:string;actor:number};
+  transfers?:{from:string;to:string;amount:number;reason:string}[];
+  organizationHistory?:Organization[];
   id: string;
   church: string;
   year: number;

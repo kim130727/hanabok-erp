@@ -1,3 +1,6 @@
+import { openYear } from "./period";
+import { validDay } from "../src/financeDates";
+import type { Organization } from "../src/budgetPlan";
 import type { LedgerState } from "./ledger";
 import { check } from "./rules";
 import {
@@ -50,7 +53,12 @@ function validateLines(lines: PlanLine[]) {
 
 // One host instance owns one trusted church and one ledger. Neither identity nor
 // rights come from the request. All writes after XLSX parsing are synchronous.
-export function planningHost(church: string, state: LedgerState, access: Access): RequestApi {
+export function planningHost(
+  church: string,
+  state: LedgerState,
+  access: Access,
+  directory: (church: string) => Organization[] = () => [],
+): RequestApi {
   const plans = new Map<string, Plan>();
   const claims = (state.planningImports ??= new Set<string>());
   const previews = new Map<
@@ -91,10 +99,12 @@ export function planningHost(church: string, state: LedgerState, access: Access)
       };
     }
     check(
-      method === "POST" && (action === "confirm" ? rights.approve : rights.edit),
+      method === "POST" &&
+        (["confirm", "review", "reject"].includes(action) ? rights.approve : rights.edit),
       "처리 권한이 없습니다.",
     );
-    if (action === "preview") {
+    if (action !== "compare") openYear(state, year);
+    if (action === "preview" || action === "compare") {
       check(init?.body instanceof FormData);
       const file = init.body.get("file");
       check(file instanceof File && file.size <= 10485760, "10MB 이하의 파일이 필요합니다.");
@@ -110,6 +120,19 @@ export function planningHost(church: string, state: LedgerState, access: Access)
         current.actor === actor && current.view && current.edit && templateRevision === revision,
         conflict,
       );
+      if (action === "compare") {
+        const prior = plans.get(String(init.body.get("plan")));
+        check(prior && prior.year === year, "기준 버전 확인");
+        const keys = new Set([...prior.lines, ...preview.lines].map((l) => l.key));
+        const changes = [];
+        for (const key of keys) {
+          const before = prior.lines.find((l) => l.key === key),
+            after = preview.lines.find((l) => l.key === key);
+          if (JSON.stringify(before) !== JSON.stringify(after)) changes.push({ key, before, after });
+        }
+        return { errors: preview.errors, changes, digest };
+      }
+      openYear(state, year);
       const key = actor + ":" + year + ":" + digest;
       if (!preview.errors.length) {
         check(
@@ -253,7 +276,81 @@ export function planningHost(church: string, state: LedgerState, access: Access)
     );
     const next = clone(current);
     next.revision++;
-    if (action === "edit") {
+    const reason = () => {
+      check(typeof b.reason === "string" && b.reason.trim(), "처리 근거 필요");
+      return b.reason.trim();
+    };
+    const pending = next.review && ["제출", "검토"].includes(next.review.status);
+    if (action === "submit") {
+      check(
+        !pending &&
+          typeof b.unit === "string" &&
+          next.lines.some((l) => l.department === b.unit || l.organization === b.unit),
+        "제출 부서·위원회 확인",
+      );
+      next.review = { unit: b.unit, status: "제출", actor };
+      next.events.push(stamp("제출 " + b.unit + " " + reason()));
+    } else if (action === "reject" || action === "review") {
+      check(next.review && pending && next.review.actor !== actor, "제출 상태 및 담당자 확인");
+      next.review.status = action === "reject" ? "반려" : "검토";
+      next.events.push(stamp(next.review.status + " " + reason()));
+    } else if (action === "transfer") {
+      check(
+        !pending &&
+          next.kind === "SUPPLEMENT" &&
+          b.from !== b.to &&
+          Number.isSafeInteger(b.amount) &&
+          b.amount > 0,
+        "전용 대상·금액 확인",
+      );
+      const from = next.lines.find((l) => l.key === b.from),
+        to = next.lines.find((l) => l.key === b.to);
+      check(
+        from &&
+          to &&
+          from.direction === "EXPENSE" &&
+          to.direction === "EXPENSE" &&
+          from.budget !== null &&
+          to.budget !== null,
+        "지출 비목 확인",
+      );
+      const old = state.versions
+        .find((v) => v.id === active?.versionId)
+        ?.lines.find((l) => l.item_code === from.key);
+      check(
+        old && from.budget - b.amount >= old.executed_amount + old.reserved_amount,
+        "집행·예약액 미만 전용 불가",
+      );
+      const before = [clone(from), clone(to)],
+        amount = sum(next.lines).budget;
+      from.budget -= b.amount;
+      to.budget += b.amount;
+      validateLines(next.lines);
+      check(sum(next.lines).budget === amount, "전용 합계 오류");
+      (next.transfers ??= []).push({ from: from.key, to: to.key, amount: b.amount, reason: reason() });
+      next.events.push(
+        stamp(
+          "전용 " + reason(),
+          [from, to].map((l, i) => ({ key: l.key, before: before[i], after: clone(l) })),
+        ),
+      );
+    } else if (action === "organize") {
+      check(!pending && validDay(b.date) && Number(b.date.slice(0, 4)) === year, "조직 적용일 확인");
+      const unit = directory(church).find(
+        (d) => d.id === b.unit && d.from <= b.date && (!d.to || d.to >= b.date),
+      );
+      const line = next.lines.find((l) => l.key === b.key);
+      check(unit && line, "유효한 조직·비목 확인");
+      const before = clone(line);
+      line.organization = unit.committee;
+      line.department = unit.name;
+      validateLines(next.lines);
+      (next.organizationHistory ??= []).push(clone(unit));
+      next.events.push(
+        stamp("조직 " + b.date + " " + reason(), [{ key: line.key, before, after: clone(line) }]),
+      );
+    } else if (action === "edit") {
+      check(!pending, "검토 중에는 수정할 수 없습니다.");
       check(
         typeof b.reason === "string" && b.reason.trim() && Array.isArray(b.changes) && b.changes.length,
         "변경 항목과 조정 사유가 필요합니다.",
@@ -279,6 +376,11 @@ export function planningHost(church: string, state: LedgerState, access: Access)
       validateLines(next.lines);
       next.events.push(stamp(b.reason, changes));
     } else if (action === "confirm") {
+      if (next.review || next.transfers?.length || next.organizationHistory?.length) {
+        check(next.review?.status === "검토" && actor !== next.review.actor, "제출·검토 후 승인하세요.");
+        next.review.status = "승인";
+        next.events.push(stamp("승인 " + reason()));
+      }
       validateLines(next.lines);
       const old = state.versions.find((v) => v.fiscal_year === year && v.status === "ACTIVE");
       check(
@@ -324,6 +426,11 @@ export function planningHost(church: string, state: LedgerState, access: Access)
       if (old) Object.assign(old, { status: "CLOSED", status_label: "종료" });
       state.versions.unshift(version);
     } else throw Error("지원하지 않는 예산 요청");
+    if (state.control) {
+      const queue = (state.control.pending ??= new Set<number>());
+      if (next.status === "DRAFT" && next.review) queue.add(year);
+      else queue.delete(year);
+    }
     plans.delete(next.id);
     plans.set(next.id, next);
     return next;

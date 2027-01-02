@@ -1,3 +1,4 @@
+import {openPeriod,openYear,type Control} from "./period";
 import { generate, validateTerm } from "./recurring";
 import { cycles } from "../src/financeDates";
 import { check, money } from "./rules";
@@ -149,6 +150,7 @@ export async function parseSheet(file: File) {
 }
 
 export interface LedgerState {
+  control?:Control;
   planningImports?: Set<string>;
   versions: {
     id: number;
@@ -252,6 +254,7 @@ export function ledger(
     if (route === "budget-versions" && post && action === "approve") {
       const v = byId(id);
       check((manage || chair) && v.status === "DRAFT");
+      openYear(state,Number(v.fiscal_year));
       check(!versions.some(item=>item.fiscal_year===Number(v.fiscal_year) && item.status==="ACTIVE" && item.planId),
         "다년도 확정본 변경은 추경으로 진행하세요.");
       const batch = batches.find((b) => b.id === v.source);
@@ -274,6 +277,7 @@ export function ledger(
     if (route === "recurring" && !post) return { schedules: structuredClone(schedules) };
     switch (route) {
       case "budgets": {
+        openYear(state,Number(b.version_id?byId(b.version_id)?.fiscal_year:b.year));
         serial = Math.max(serial,...versions.flatMap(v=>v.lines.map(l=>l.id)));
         check(b.lines.length, "예산 과목이 필요합니다.");
         if (b.source_import_batch_id != null) {
@@ -369,6 +373,7 @@ export function ledger(
       }
       case "funds":
         if (post) {
+          check(!state.control?.locks.size || b.opening_balance===0,"마감 후 기초잔액 변경 불가");
           check(Number.isSafeInteger(b.opening_balance));
           check(!funds.some((f) => f.code === b.code), "중복 기금 코드");
           funds.push({
@@ -379,7 +384,7 @@ export function ledger(
             ending_balance: b.opening_balance,
           });
         }
-        return { funds: [...funds] };
+        return { funds: structuredClone(funds) };
       case "donations":
         if (post) {
           const allocations = b.allocations.map((r: any) => {
@@ -413,6 +418,8 @@ export function ledger(
           let lines = b.lines,
             description = b.description;
           const old = entries.find((e) => e.id === id);
+          openPeriod(state,b.entry_date||new Date().toISOString());
+          if(old){check(action==="reverse","역분개 경로를 확인하세요.");openPeriod(state,old.entry_date);check(!old.sourceKey,"통합 전표는 원거래에서 정정하세요.");}
           if (action === "reverse") {
             check(
               old?.status === "POSTED" && b.reason.trim(),
@@ -425,6 +432,7 @@ export function ledger(
             }));
             description = "역분개 " + old.entry_no + " · " + b.reason;
           }
+          if(action==="reverse")check(old,"원전표 확인");
           let dr = 0,
             cr = 0;
           for (const l of lines) {
@@ -451,6 +459,7 @@ export function ledger(
           entries.unshift({
             id: entries.length + 1,
             entry_no: "JE-" + (entries.length + 1),
+            reversalOf:old?.id,
             entry_date: b.entry_date || new Date().toISOString().slice(0, 10),
             lines,
             description,
@@ -459,7 +468,7 @@ export function ledger(
             status_label: "확정",
           });
         }
-        return { entries: [...entries] };
+        return { entries: structuredClone(entries) };
       case "bank-reconciliations":
         if (post && b.bank_transaction_id) {
           const tx = transactions.find((t) => t.id === b.bank_transaction_id),
@@ -474,6 +483,9 @@ export function ledger(
               Math.abs(tx.amount) === entry.total_debit,
             "미대사 거래와 동일 금액의 확정 전표를 선택하세요.",
           );
+          openPeriod(state,entry.entry_date);
+          openPeriod(state,tx.tx_date||tx.transaction_date||tx.date||entry.entry_date);
+          check(!entry.sourceKey,"통합 원거래에서 대사하세요.");
           Object.assign(tx, {
             status_label: "대사 완료",
             reconciled_entry_id: entry.id,
@@ -485,13 +497,14 @@ export function ledger(
           );
           check(Number.isSafeInteger(b.amount));
           money(Math.abs(b.amount));
+          openPeriod(state,b.tx_date||b.transaction_date||b.date||new Date().toISOString());
           transactions.unshift({
             ...b,
             id: transactions.length + 1,
             status_label: "미대사",
           });
         }
-        return { transactions: [...transactions] };
+        return { transactions: structuredClone(transactions) };
       default:
         throw Error("지원하지 않는 요청");
     }

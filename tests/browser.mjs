@@ -360,6 +360,93 @@ try {
   await step("본인 조회");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"receipt overflow");
   await enterCenter(2);await step("해당 내역이 없습니다.");
+  await page.setViewportSize({width:1280,height:900});
+  const reportArea=page.getByRole("region",{name:"결산 및 보고서"});
+  const rpress=t=>reportArea.getByRole("button",{name:t,exact:true}).click();
+  const rwait=t=>reportArea.getByText(t,{exact:false}).first().waitFor({timeout:12000});
+  async function reportPage(n,month){
+    await role(n);
+    if(!await page.getByRole("button",{name:"결산 및 보고서"}).isVisible())await click("재정 ERP");
+    await page.getByRole("button",{name:"결산 및 보고서"}).click();
+    await reportArea.getByLabel("보고 회기").selectOption("2029");
+    await reportArea.getByLabel("대상 기간").selectOption(String(month));
+    await rwait(month?"2029년 1월":"2029년 연간");
+  }
+  await reportPage(6,1);
+  await rwait("전표 누락");
+  await click("은행 입금 대조 등록");
+  await reportArea.getByPlaceholder("외부 거래 번호").fill("demo-T1");
+  await reportArea.getByLabel("은행 입금일").fill("2029-01-07");
+  await reportArea.getByPlaceholder("입금액").fill("300000");
+  await rpress("입금 대조");
+  await rwait("계좌 대조 300,000원");
+  await rpress("미전표 거래 일괄 분개");await rwait("전표 차이 0원");
+  await reportPage(4,1);await rpress("월마감 확정");await rwait("마감 완료");
+  await reportArea.getByLabel("대상 기간").selectOption("0");
+  await rwait("2029년 연간");
+  await rpress("연마감 확정");await rwait("마감 완료");
+  const selector=reportArea.getByLabel("보고서 선택");
+  for(let i=0;i<8;i++){
+    await selector.selectOption(String(i));
+    assert.ok(await reportArea.locator("table tbody tr").count()>0);
+    const beforePrint=await reportArea.locator("tbody").innerText();
+    const opened=page.waitForEvent("popup");
+    await rpress("A4 미리보기 · PDF");
+    const internal=await opened;
+    await internal.waitForLoadState("load");
+    assert.equal(await internal.locator("tbody").innerText(),beforePrint);
+    const downloadPdf=await internal.pdf({preferCSSPageSize:true,tagged:false});
+    assert.match(downloadPdf.toString("latin1"),/MediaBox\s*\[0 0 84\d(?:\.\d+)? 59\d/);
+    await internal.close();
+  }
+  await reportPage(5,0);
+  assert.equal(await reportArea.getByText("250,000",{exact:true}).count(),2);
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"public report overflow");
+  const sensitive=/demo-T1|합성방문|가상입금|TEST-0|MOCK-1|JE-|관리!|합성예배|demo-\d/;
+  assert.doesNotMatch(await reportArea.innerText(),sensitive);
+  const {inflateSync}=await import("node:zlib");
+  async function pdfCheck(){
+    const popupPromise=page.waitForEvent("popup");
+    await rpress("A4 미리보기 · PDF");
+    const popup=await popupPromise;
+    await popup.waitForLoadState("load");
+    const summary=await popup.locator("tbody").innerText();
+    assert.match(summary,/250,000/);assert.doesNotMatch(await popup.locator("body").innerText(),sensitive);
+    const pdf=await popup.pdf({preferCSSPageSize:true,printBackground:true,tagged:false});
+    await popup.close();
+    const raw=pdf.toString("latin1");
+    assert.match(raw,/^%PDF/);
+    assert.match(raw,/MediaBox\s*\[0 0 84\d(?:\.\d+)? 59\d/);
+    const streams=[];
+    for(const match of raw.matchAll(/\bstream\r?\n([\s\S]*?)\r?\nendstream/g)){
+      try{streams.push(inflateSync(Buffer.from(match[1],"latin1")).toString("latin1"))}catch{}
+    }
+    const glyphs=new Map();
+    for(const stream of streams.filter(t=>t.includes("begincmap"))){
+      for(const m of stream.matchAll(/<([\dA-Fa-f]{4})>\s+<([\dA-Fa-f]{4})>(?:[ \t]+<([\dA-Fa-f]{4})>)?/g)){
+        const start=parseInt(m[1],16),end=m[3]?parseInt(m[2],16):start,value=parseInt(m[3]||m[2],16);
+        for(let k=start;k<=end&&k-start<120;k++)if(value+k-start>=44&&value+k-start<=57)glyphs.set(k,String.fromCharCode(value+k-start));
+      }
+    }
+    const digits=streams.filter(s=>s.includes(" Tj")||s.includes("> Tj")||s.includes(">Tj")).map(s=>Array.from(s.matchAll(/<([\dA-Fa-f]+)>\s*Tj/g),m=>m[1].match(/.{4}/g)?.map(h=>glyphs.get(parseInt(h,16))??"").join("")).join("")).join("");
+    assert.ok(digits.replaceAll(",","").includes("250000"),"PDF amount "+digits.slice(-90));
+    assert.doesNotMatch(raw,sensitive);
+    return {summary,digits};
+  }
+  const firstPdf=await pdfCheck();
+  await reportPage(5,0);
+  assert.deepEqual(await pdfCheck(),firstPdf);
+  const exportReady=page.waitForEvent("download");
+  await rpress("보고서 XLSX");
+  const output=await exportReady;
+  const Excel=(await import("exceljs")).default;
+  const outputBook=new Excel.Workbook();
+  await outputBook.xlsx.readFile(await output.path());
+  assert.equal(outputBook.worksheets.length,1);
+  assert.equal(outputBook.worksheets[0].getCell("B4").value,250000);
+  assert.doesNotMatch(JSON.stringify(outputBook.worksheets[0].getSheetValues()),sensitive);
+
   await role(6);
   await page.setViewportSize({ width: 390, height: 844 });
   for (const link of ["지급 대기함", "전자결재", "결재함", "재정 ERP"]) {
@@ -375,7 +462,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "PASS browser payments, permissions, attachments, approval, expense, XLSX, multi-year confirmation and copy, giving, receipts, mobile, offline",
+    "PASS browser payments, permissions, attachments, approval, expense, XLSX, multi-year confirmation and copy, giving, receipts, annual close, public PDF/XLSX, mobile, offline",
   );
 } catch (e) {
   // Do not dump entered ledger fields into test logs.

@@ -566,5 +566,13 @@ export function receiptHost(church: string, source: () => Source, session: () =>
     return response;
   }
   const api: RequestApi = async <T>(url: string, init?: RequestInit) => clone(handle(url, init)) as T;
-  return { api, issued, pendingCorrection };
+  function amounts(source:string){
+    let valid=0,pending=0;
+    for(const reg of registers.values())for(const i of reg.issues)if(i.source===source){
+      if(live(i))valid+=i.amount;
+      if(processing(i))pending+=i.amount;
+    }
+    return {valid,pending};
+  }
+  return { api, issued, pendingCorrection, amounts };
 }

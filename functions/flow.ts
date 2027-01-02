@@ -1,3 +1,4 @@
+import {openPeriod,openYear} from "./period";
 import { approvalFields, checkFilter, matchesApproval, checkPaymentInput, type PaymentInput, type ReviewPort } from "../src/paymentReview";
 import { expenseAmounts } from "../src/expenseAmounts";
 import { status } from "../src/eapproval/api";
@@ -15,6 +16,7 @@ type Expense = Omit<Payable, "status" | "approval_document_id"> & {
   description?: string;
   lines: { budget_line_id: number; amount: number; memo: string }[];
   approved?: number;
+  approvedLines?:string;
 };
 
 export function emptyState() {
@@ -35,6 +37,8 @@ export function emptyState() {
     requests: new Map<string, number>(),
     snapshots: new Map<number, object>(),
     history: [] as {
+      portions?:{line:number;amount:number}[];
+      reversed?:{actor:number;reason:string;at:string};
       expenseId: number;
       title: string;
       amount: number;
@@ -190,7 +194,11 @@ export function createWorkflow(
     else docs.unshift(d);
     return d;
   }
+  const fingerprint=(e:Expense)=>JSON.stringify([e.title,e.department_name,e.budgetVersion,e.lines,e.total_amount]);
+  const fiscal=(e:Expense)=>state.versions.find(v=>v.id===e.budgetVersion)!.fiscal_year;
   function reserve(e: Expense) {
+    openYear(state,fiscal(e));
+    e.approvedLines=fingerprint(e);
     const totals = new Map<number, number>();
     for (const l of e.lines)
       totals.set(
@@ -329,6 +337,7 @@ export function createWorkflow(
         return view(d);
       }
       check(d.rev === data.rev, "문서가 변경되었습니다. 다시 열어주세요.");
+      if(e) {openYear(state,fiscal(e));if(op==="approve")check(e.approvedLines===fingerprint(e),"원본이 변경되어 재검토가 필요합니다.");}
       if (op === "withdraw") {
         check(
           d.created_by_id === actor().id &&
@@ -381,6 +390,7 @@ export function createWorkflow(
   const payable = (e: Expense) =>
     ["APPROVED", "PARTIALLY_PAID"].includes(e.status) &&
     e.remaining_amount > 0 &&
+    (!e.approvedLines||e.approvedLines===fingerprint(e)) &&
     e.approved === e.total_amount &&
     e.paid_amount + e.remaining_amount === e.total_amount &&
     docs.some(
@@ -437,6 +447,10 @@ export function createWorkflow(
       e && payable(e) && n <= e.remaining_amount,
       "승인 상태와 잔액을 확인하세요.",
     );
+    const paidDay=input?.paid_date??now().slice(0,10);
+    openYear(state,fiscal(e));openPeriod(state,paidDay);
+    if(!paidDay.startsWith(String(fiscal(e))))openPeriod(state,fiscal(e)+"-01-01");
+    const portions:{line:number;amount:number}[]=[];
     let skip = e.paid_amount,
       left = n;
     for (const l of e.lines) {
@@ -444,15 +458,20 @@ export function createWorkflow(
       skip -= used;
       const amount = Math.min(left, l.amount - used);
       left -= amount;
-      const line = book.line(l.budget_line_id);
-      line.executed_amount += amount;
-      line.reserved_amount -= amount;
+      if(amount) portions.push({line:l.budget_line_id,amount});
+    }
+    check(!left&&portions.every(p=>book.line(p.line).reserved_amount>=p.amount),"예약 원장 불일치");
+    for(const p of portions){
+      const line=book.line(p.line);
+      line.executed_amount+=p.amount;
+      line.reserved_amount-=p.amount;
     }
     refs.add(ref);
     e.paid_amount += n;
     e.remaining_amount -= n;
     e.status = e.remaining_amount ? "PARTIALLY_PAID" : "PAID";
     const payment = {
+      portions,
       ...(input && { method: input.method, paid_date: input.paid_date }),
       expenseId: id,
       title: e.title,
@@ -597,6 +616,7 @@ export function createWorkflow(
           .filter((e) => finance() || actor().chair || actor().id === e.owner)
           .map((e) => ({
             ...e,
+            lines: structuredClone(e.lines),
             status_label: labels[e.status],
             can_view_document: docs.some(
               (d) => d.id === e.approval_document_id && visible(d),
