@@ -1,7 +1,8 @@
+import { checkFilter, matchesApproval, checkPaymentInput, type PaymentInput, type ReviewPort } from "../src/paymentReview";
 import { expenseAmounts } from "../src/expenseAmounts";
 import { status } from "../src/eapproval/api";
 import type { Detail, Member, Role, Operation } from "../src/eapproval/api";
-import type { Payable, PaymentsPort } from "../contracts/v1/ports";
+import type { Payable } from "../contracts/v1/ports";
 import type { RequestApi } from "../src/workspace";
 import { ledger } from "./ledger";
 import { check, money } from "./rules";
@@ -39,6 +40,8 @@ export function emptyState() {
       amount: number;
       reference: string;
       stamp: string;
+      method?: string;
+      paid_date?: string;
     }[],
     ...({
       versions: [],
@@ -85,11 +88,22 @@ export function createWorkflow(
       d.lines.some((l) => l.user_id === actor().id)
     );
   }
+  function approvalDay(d?: Detail) {
+    if (d?.status !== "COMPLETED") return undefined;
+    const stamps = d.lines.filter(l => l.role === "APPROVE" && l.decision === "APPROVED" && l.acted_at)
+      .map(l => Date.parse(l.acted_at!));
+    const last = Math.max(...stamps);
+    return Number.isFinite(last)
+      ? new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(last)
+      : undefined;
+  }
   function view(d: Detail) {
     check(visible(d));
     return structuredClone({
       ...d,
       expenseId: expenses.find((x) => x.approval_document_id === d.id)?.id,
+      approved_on: approvalDay(d),
+      department_name: expenses.find(x => x.approval_document_id === d.id)?.department_name,
       owner: d.created_by_id === actor().id,
       pending: d.lines.some(
         (l) =>
@@ -372,7 +386,22 @@ export function createWorkflow(
     docs.some(
       (d) => d.id === e.approval_document_id && d.status === "COMPLETED",
     );
-  const payments: PaymentsPort = {
+  const payments: Required<ReviewPort> = {
+    async reviewQueue(page, filter) {
+      check(finance());
+      checkFilter(filter);
+      check(Number.isSafeInteger(page) && page > 0);
+      const all = expenses.filter(payable).map(e => ({
+        ...e, approved_on: approvalDay(docs.find(d => d.id === e.approval_document_id)),
+      }));
+      const items = all.filter(e => matchesApproval(e, filter));
+      return {
+        count: items.length,
+        remaining_total: items.reduce((sum, e) => sum + e.remaining_amount, 0),
+        items: structuredClone(items.slice((page - 1) * 25, page * 25)) as Payable[],
+        departments: [...new Set(all.map(e => e.department_name))],
+      };
+    },
     async queue(page) {
       check(finance());
       check(Number.isInteger(page) && page > 0, "페이지 번호를 확인하세요.");
@@ -385,40 +414,55 @@ export function createWorkflow(
         ) as Payable[],
       };
     },
-    async confirm(id, n, ref) {
+    async confirm(id, n, ref) { settle(id, n, ref); },
+    async confirmReviewed(id, n, ref, input) {
       check(finance());
-      money(n);
-      ref = ref.trim();
-      check(ref.trim() && !refs.has(ref), "중복 또는 빈 참조번호입니다.");
-      const e = expenses.find((x) => x.id === id);
-      check(
-        e && payable(e) && n <= e.remaining_amount,
-        "승인 상태와 잔액을 확인하세요.",
-      );
-      let skip = e.paid_amount,
-        left = n;
-      for (const l of e.lines) {
-        const used = Math.min(skip, l.amount);
-        skip -= used;
-        const amount = Math.min(left, l.amount - used);
-        left -= amount;
-        const line = book.line(l.budget_line_id);
-        line.executed_amount += amount;
-        line.reserved_amount -= amount;
-      }
-      refs.add(ref);
-      e.paid_amount += n;
-      e.remaining_amount -= n;
-      e.status = e.remaining_amount ? "PARTIALLY_PAID" : "PAID";
-      history.unshift({
-        expenseId: id,
-        title: e.title,
-        amount: n,
-        reference: ref,
-        stamp: now(),
-      });
+      const e = expenses.find(x => x.id === id);
+      check(e && payable(e), "승인된 지급 대상이 아닙니다.");
+      const approved = approvalDay(docs.find(d => d.id === e.approval_document_id));
+      check(approved, "최종 승인일을 확인할 수 없습니다.");
+      checkPaymentInput(input, approved);
+      const payment = settle(id, n, ref, input);
+      return { ...payment, method: input.method, paid_date: input.paid_date };
     },
   };
+  function settle(id: number, n: number, ref: string, input?: PaymentInput) {
+    check(finance());
+    money(n);
+    check(typeof ref === "string" && Number.isSafeInteger(id) && id > 0);
+    ref = ref.trim();
+    check(ref.trim() && !refs.has(ref), "중복 또는 빈 참조번호입니다.");
+    const e = expenses.find((x) => x.id === id);
+    check(
+      e && payable(e) && n <= e.remaining_amount,
+      "승인 상태와 잔액을 확인하세요.",
+    );
+    let skip = e.paid_amount,
+      left = n;
+    for (const l of e.lines) {
+      const used = Math.min(skip, l.amount);
+      skip -= used;
+      const amount = Math.min(left, l.amount - used);
+      left -= amount;
+      const line = book.line(l.budget_line_id);
+      line.executed_amount += amount;
+      line.reserved_amount -= amount;
+    }
+    refs.add(ref);
+    e.paid_amount += n;
+    e.remaining_amount -= n;
+    e.status = e.remaining_amount ? "PARTIALLY_PAID" : "PAID";
+    const payment = {
+      ...(input && { method: input.method, paid_date: input.paid_date }),
+      expenseId: id,
+      title: e.title,
+      amount: n,
+      reference: ref,
+      stamp: now(),
+    };
+    history.unshift(payment);
+    return payment;
+  }
 
   const api: RequestApi = async <T>(url: string, init?: RequestInit) => {
     const path = url.split("?")[0].replace("/api/v1/erp/", ""),
@@ -567,8 +611,10 @@ export function createWorkflow(
       const expense = expenses.find(e => e.id === id);
       check(expense, "지출 대상을 찾을 수 없습니다.");
       if (path.endsWith("payments/")) {
-        await payments.confirm(id, body.amount, body.reference_no);
-        return { expense, payment: history[0] } as T;
+        const payment = body.method !== undefined || body.paid_date !== undefined
+          ? await payments.confirmReviewed(id, body.amount, body.reference_no, body)
+          : settle(id, body.amount, body.reference_no);
+        return structuredClone({ expense, payment }) as T;
       }
       submitExpense(expense, body);
       return { approval_document_id: expense.approval_document_id } as T;
@@ -601,7 +647,7 @@ export function createWorkflow(
       docs.some((d) => d.id === p.approval_document_id && visible(d)),
     get history() {
       check(finance());
-      return history.slice();
+      return structuredClone(history);
     },
   };
 }

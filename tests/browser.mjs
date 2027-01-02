@@ -103,7 +103,21 @@ try {
   await page.getByLabel("서체 선택").selectOption("gothic");
   await click("지급 대기함");
   await checkPaymentHeader();
+  const when = (await page.locator("article").first().innerText()).match(/승인일 (\d{4}-\d{2}-\d{2})/)?.[1];
+  assert.ok(when, "final approval date");
+  await page.getByLabel("승인일 종료").fill("2000-01-01");
+  await wait("대기 중인 지급 건이 없습니다.");
+  await page.getByLabel("승인일 종료").fill(when);
+  await page.getByLabel("승인일 시작").fill(when);
+  await page.getByRole("combobox", {name:"부서", exact:true}).selectOption("교육부");
+  await wait("300,000원");
   await click("지급 확인");
+  const details = async (method) => {
+    await page.getByRole("combobox", {name:"지급 수단"}).selectOption(method);
+    await page.getByLabel("지급일", {exact:true}).fill(when);
+  };
+  assert.equal(await page.getByLabel("지급일", {exact:true}).evaluate(el=>el.checkValidity()),false);
+  await details("계좌이체");
   await page.getByRole("spinbutton").fill("100000");
   await click("실제 지급 확인");
   assert.ok(
@@ -111,11 +125,26 @@ try {
   );
   await wait("부분 지급");
   await wait("200,000원");
+  await wait("계좌이체 · 지급일 " + when);
+  await click("재정 ERP");
+  await click("지급 대기함");
+  await wait("계좌이체 · 지급일 " + when);
+  await wait("부분 지급");
   await click("지급 확인");
+  await details("현금");
   await click("실제 지급 확인");
   await wait("대기 중인 지급 건이 없습니다.");
+  await wait("현금 · 지급일 " + when);
   await role(1);
   await wait("권한이 없습니다");
+  await click("결재함");
+  await wait("교육부 교재비");
+  await page.getByRole("combobox",{name:"부서",exact:true}).selectOption("교육부");
+  await page.getByLabel("승인일 종료").fill("2000-01-01");
+  await wait("해당 문서가 없습니다.");
+  await page.getByLabel("승인일 종료").fill(when);
+  await page.getByLabel("승인일 시작").fill(when);
+  await wait("교육부 교재비");
   await click("전자결재");
   await click("새 기안");
   await page.locator("[name=title]").fill("브라우저 검증");
@@ -158,6 +187,25 @@ try {
   await role(6);
   await click("지급 대기함");
   await wait("50,000원");
+  await click("재정 ERP");
+  await click("정기지출 (ERP-04)");
+  await click("정기지출 등록");
+  const registration = page.locator("form").filter({has:page.locator('[name="cycle"]')});
+  for (const [name,value] of Object.entries({title:"합성 정기",vendor_name:"모의",expected_amount:"10000",
+    start_date:"2028-01-31",end_date:"2028-04-30"})) {
+    await registration.locator('[name="' + name + '"]').fill(value);
+  }
+  await registration.locator('[name="cycle"]').selectOption("QUARTERLY");
+  await registration.locator('[name="budget_item_id"]').selectOption({index:1});
+  await registration.getByRole("button",{name:"저장"}).click();
+  await wait("합성 정기 (분기)");
+  await click("예정 건 생성");
+  const generation = page.locator("form").filter({has:page.locator('[name="occurrence_date"]')});
+  await generation.locator("select").selectOption({label:"합성 정기"});
+  await generation.locator('[name="occurrence_date"]').fill("2028-04-30");
+  await generation.getByRole("button",{name:"저장"}).click();
+  await wait("2028-04-30 · 예정");
+  await click("지급 대기함");
   await click("재정 ERP");
   const download = page.waitForEvent("download");
   await click("집행 Excel");

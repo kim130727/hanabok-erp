@@ -316,7 +316,10 @@ test("firebase adapter follows contracts/v1 paths, bearer auth, and excludes rol
       );
     }
     if (url.includes("/api/v1/erp/expenses/31/payments/")) {
-      return new Response(JSON.stringify({ ok: true }), {
+      return new Response(JSON.stringify({
+        expense: { id: 31, status: "PARTIALLY_PAID" },
+        payment: { expenseId: 31, amount: 100000, reference: "REF-31-A" },
+      }), {
         status: 201,
         headers: { "content-type": "application/json" },
       });
@@ -413,4 +416,179 @@ test("H02: approval needs a document, legacy submit must be verifiable", async (
   await checkExpenseAction(lookup,{},id);
   await assert.rejects(submit());
   await assert.rejects(checkExpenseAction(lookup,{status:"UNSUPPORTED"},id));
+});
+
+async function churchBudget() {
+  const book = new Excel.Workbook();
+  const summary = book.addWorksheet("예산안 총괄표");
+  summary.addRows([["2027 예산"],["분류","항목","금액"],["수입","합계",80000],
+    ["관리","월세관리비",20000],["지출","합계",530000]]);
+  const groups: [string,number][] = [
+    ["수입예산",8],["관리",7],["재정",15],["선교",4],["가족",4],["예배",4],["교육",13],["기타",6],
+  ];
+  for (const [name, count] of groups) {
+    const sheet = book.addWorksheet(name);
+    const income = name === "수입예산";
+    sheet.addRow(["2027년 " + name + " 예산"]);
+    const columns = ["비목","2025 결산","2026 예산","2026 결산예상","2027 예산","증감"];
+    sheet.addRow(income ? columns : ["구분",...columns]);
+    for (let i=0; i<count; i++) {
+      if (income && i===3) sheet.addRow(["소계"]);
+      const title = name==="관리" && i<2 ? ["월세","관리비"][i] : "합성"+i;
+      const values = [title,1,2,3,i===1?"10,000":10000,9998];
+      sheet.addRow(income ? values : [name==="교육" ? (i<6?"교육1":"교육2") : name,...values]);
+    }
+    sheet.addRow(income ? ["합계",0,0,0,50000] : ["","계",0,0,0,count*10000]);
+    if (name==="재정") sheet.addRow(["","사례비 총액",0,0,0,80000]);
+  }
+  return new File([await book.xlsx.writeBuffer() as ArrayBuffer],"synthetic.xlsx");
+}
+test("H04A: nine sheets, 61 detail rows, no aggregate duplication, import only once", async () => {
+  const file = await churchBudget();
+  const d = createDemo();
+  const upload = () => {
+    const form = new FormData();
+    form.set("year","2027");
+    form.set("file",file);
+    return d.api<any>("/api/v1/erp/budget-imports/",{method:"POST",body:form});
+  };
+  const {batch} = await upload();
+  const rows = batch.rows.filter((r:any)=>!r.is_subtotal);
+  assert.equal(rows.length,61);
+  assert.ok(rows.every((r:any)=>r.stored_amount===10000));
+  const {recalculated_income:income,recalculated_expense:expense} = batch.summary;
+  assert.deepEqual([income,expense,income+expense,income-expense],[80000,530000,610000,-450000]);
+  const sum = (check:(r:any)=>boolean) => rows.filter(check).reduce((n:number,r:any)=>n+r.stored_amount,0);
+  assert.equal(sum(r=>["월세","관리비"].includes(r.item_name)),20000);
+  assert.equal(sum(r=>r.category_name==="교육1"),60000);
+  assert.equal(sum(r=>r.category_name==="교육2"),70000);
+  assert.equal(batch.summary.missing_income_subtotal,true);
+  assert.equal(batch.summary.income_difference,30000);
+  await assert.rejects(upload(),/동일/);
+  const save = () => d.api<any>("/api/v1/erp/budgets/",{method:"POST",body:JSON.stringify({
+    year:2027,source_import_batch_id:batch.id,title:"합성",lines:rows.map((r:any)=>({...r,amount:r.stored_amount})),
+  })});
+  const {version} = await save();
+  await assert.rejects(save(),/이미/);
+  const again = await d.api<any>("/api/v1/erp/budgets/?version_id="+version.id);
+  await assert.rejects(d.api("/api/v1/erp/budget-versions/"+version.id+"/approve/",{method:"POST"}),/원본 합계/);
+  assert.equal(again.lines.length,61);
+  assert.equal(again.lines.reduce((s:number,l:any)=>s+l.amount,0),610000);
+});
+
+test("H04A: subtotal, parent, zero, blank, malformed comma and formula errors", async () => {
+  const csv = '분류,항목,금액\n교육,,30000\n교육,계,30000\n교육,교재,"10,000"\n교육,미입력,\n교육,영,0\n교육,오류,"1,00"\n교육,수식,#REF!';
+  const {rows,summary} = await parseSheet(new File([csv],"test.csv"));
+  assert.equal(summary.recalculated_expense,10000);
+  assert.deepEqual(rows.filter(r=>!r.is_subtotal).map(r=>r.stored_amount),[10000,null,0,null,null]);
+  assert.equal(summary.formula_error_count,2);
+});
+
+test("H04A: recurring periods, concurrent retries, inactive and end boundary", async () => {
+  const d = fixture();
+  const contract = {title:"합성",budget_item_id:1,expected_amount:100,start_date:"2028-01-31",cycle:"MONTHLY",end_date:"2028-03-31"};
+  const register = (patch={})=>d.post("recurring",{...contract,...patch});
+  const make = (id:number,occurrence_date:string)=>d.post("recurring/"+id+"/generate",{occurrence_date});
+  for (const patch of [{cycle:"BAD"},{start_date:""},{start_date:"2027-02-29"},{end_date:"2027-12-01"}])
+    await assert.rejects(register(patch));
+  const {schedule} = await register();
+  const results = await Promise.allSettled([make(schedule.id,"2028-02-29"),make(schedule.id,"2028-02-29")]);
+  assert.equal(results.filter(x=>x.status==="fulfilled").length,1);
+  for(const day of ["2028-02-29","2028-02-28","2028-01-30","2028-04-30","2028-02-30",""])
+    await assert.rejects(make(schedule.id,day));
+  await make(schedule.id,"2028-03-31");
+  for(const patch of [{status:"CANCELLED"},{active:false},{is_active:false}]){
+    const r = await register(patch);
+    await assert.rejects(make(r.schedule.id,"2028-01-31"));
+  }
+  for(const [cycle,start_date,valid,off] of [
+    ["WEEKLY","2028-01-31","2028-02-07","2028-02-06"],
+    ["QUARTERLY","2028-01-31","2028-04-30","2028-02-29"],
+    ["YEARLY","2028-02-29","2029-02-28","2029-03-01"],
+  ]){
+    const {schedule:s} = await register({cycle,start_date,end_date:null});
+    await make(s.id,valid);
+    await assert.rejects(make(s.id,off));
+  }
+  assert.equal((await d.get("recurring")).schedules[0].occurrences.length,2);
+  const old = await d.post("recurring",{title:"기존",expected_amount:100,budget_item_id:1});
+  await make(old.schedule.id,"2027-04-10");
+  await assert.rejects(make(old.schedule.id,"2027-04-11"));
+  d.switchUser(1);
+  await assert.rejects(make(schedule.id,"2028-01-31"));
+  await assert.rejects(d.get("recurring"));
+});
+
+import { checkPaymentReceipt, emptyFilter, matchesApproval } from "../src/paymentReview";
+test("H04A: final approval filters, input validation, partial retry, complete and isolated records", async () => {
+  const a = createDemo(), b = createDemo();
+  const port = a.payments;
+  const initial = await port.reviewQueue(1, emptyFilter);
+  const day = initial.items[0].approved_on!;
+  assert.match(day,/^\d{4}-\d\d-\d\d$/);
+  const filter = {from:day,to:day,department:"교육부"};
+  const docs = await a.portal<any[]>("list");
+  assert.ok(docs.some(d=>d.expenseId===31 && matchesApproval(d,filter)));
+  assert.equal((await port.reviewQueue(1,filter)).remaining_total,300000);
+  for(const change of [{department:"없는 부서"},{from:"",to:"2000-01-01"},{from:"2099-01-01",to:""}]){
+    const page = await port.reviewQueue(1,{...filter,...change});
+    assert.deepEqual([page.items.length,page.count,page.remaining_total],[0,0,0]);
+  }
+  for (const from of ["2027-02-29","invalid","2099-01-01"]) {
+    await assert.rejects(port.reviewQueue(1,{...filter,from}));
+  }
+  const details = {method:"계좌이체",paid_date:day};
+  for(const patch of [{method:""},{method:"unknown"},{paid_date:""},{paid_date:"2000-01-01"},{paid_date:"2027-02-29"}]){
+    await assert.rejects(port.confirmReviewed(31,100000,"first",{...details,...patch}));
+  }
+  assert.equal(a.history.length,0);
+  await assert.rejects(port.confirmReviewed(77,100000,"bad-id",details));
+  const pay = () => port.confirmReviewed(31,100000,"first",details);
+  const replies = await Promise.allSettled([pay(),pay()]);
+  assert.equal(replies.filter(r=>r.status==="fulfilled").length,1);
+  assert.equal(a.history.length,1);
+  assert.deepEqual([a.history[0].method,a.history[0].paid_date],["계좌이체",day]);
+  assert.equal((await port.reviewQueue(1,filter)).remaining_total,200000);
+  assert.equal(b.history.length,0);
+  assert.equal((await b.payments.reviewQueue(1,filter)).remaining_total,300000);
+  a.switchUser(3);
+  await assert.rejects(port.reviewQueue(1,filter));
+  await assert.rejects(port.confirmReviewed(31,200000,"last",details));
+  assert.throws(()=>a.history);
+  a.switchUser(6);
+  await port.confirmReviewed(31,200000,"last",{...details,method:"현금"});
+  await assert.rejects(port.confirmReviewed(31,1,"different",details));
+  assert.equal(a.history.length,2);
+  assert.equal((await port.reviewQueue(1,filter)).count,0);
+  const records = await a.api<any>("/api/v1/erp/expenses/");
+  assert.deepEqual(records.expenses.map((e:any)=>[e.id,e.approval_document_id,e.status]),[[31,77,"PAID"]]);
+});
+
+test("H04A: draft, pending, rejected and withdrawn expenses are never payable",async()=>{
+  const d = fixture();
+  d.switchUser(1);
+  const e = (await d.post("expenses",{title:"합성",budget_version_id:1,lines:[{budget_line_id:1,amount:1000}]})).expenses[0];
+  const denied = async (ref:string) => {
+    d.switchUser(6);
+    await assert.rejects(d.payments.confirm(e.id,1,ref));
+    assert.equal((await d.payments.queue(1)).count,1);
+    d.switchUser(1);
+  };
+  await denied("draft");
+  const {approval_document_id:id} = await d.post("expenses/"+e.id+"/submit",{approver_ids:[3],consultant_ids:[],receiver_ids:[]});
+  await denied("pending");
+  d.switchUser(3);
+  await d.portal("reject",{id,rev:(await d.portal<any>("detail",{id})).rev,comment:"합성 반려"});
+  await denied("rejected");
+  await d.portal("withdraw",{id,rev:(await d.portal<any>("detail",{id})).rev});
+  await denied("withdrawn");
+});
+test("H04A: no success with a missing or mismatched host receipt",()=>{
+  const expense = {id:31,status:"PAID"},payment={amount:10,reference:"r",expenseId:31};
+  for(const result of [{ok:true},{expense},{payment},{expense,payment,status:"UNSUPPORTED"},
+      {expense,payment:{...payment,expenseId:77}},{expense:{...expense,status:"REJECTED"},payment},
+      {expense,payment:{...payment,amount:11}},{expense,payment:{...payment,reference:"x"}}]){
+    assert.throws(()=>checkPaymentReceipt(result,31,10,"r"));
+  }
+  checkPaymentReceipt({expense,payment},31,10,"r");
 });

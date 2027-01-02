@@ -71,11 +71,13 @@ export default function ErpWorkspace({
   apiRequest,
   reportUrl,
   paymentsPort,
+  extendedTerms,
   initialSubTab,
 }: {
   reportUrl?: (year: number) => string;
   apiRequest: ApiRequest;
   paymentsPort?: PaymentsPort;
+  extendedTerms?: boolean;
   initialSubTab?: "budget" | "payments" | "recurring" | "donations" | "accounting";
 }) {
   const [batch, setBatch] = useState<number>();
@@ -249,13 +251,16 @@ export default function ErpWorkspace({
     { income: 0, expense: 0, reserved: 0, executed: 0, available: 0 },
   );
 
+  const [importYear, setImportYear] = useState(String(new Date().getFullYear()));
+  const [batchYear, setBatchYear] = useState<number>();
   async function handleBudgetUpload(file: File) {
     setError("");
     setNotice("");
     try {
       const form = new FormData();
       form.append("file", file);
-      form.append("year", String(currentVersion?.fiscal_year || 2027));
+      if (!/^2\d{3}$/.test(importYear)) throw Error("가져올 회계연도를 확인하세요.");
+      form.append("year", importYear);
       const json = await apiRequest<{
         batch: {
           id: number;
@@ -264,13 +269,19 @@ export default function ErpWorkspace({
             recalculated_income: number;
             recalculated_expense: number;
             formula_error_count: number;
+            missing_income_subtotal?: boolean;
+            income_difference?: number | null;
           };
         };
       }>("/api/v1/erp/budget-imports/", { method: "POST", body: form });
+      if (!json.batch?.id || !json.batch.summary) throw Error("예산 이관 결과가 없습니다.");
+      setBatchYear(Number(importYear));
       setBatch(json.batch.id);
       const s = json.batch.summary;
       setNotice(
-        `예산 파일 스테이징 완료 (${json.batch.filename}): 수입 ${fmtWon(s.recalculated_income)}, 지출 ${fmtWon(s.recalculated_expense)}, 수식오류 ${s.formula_error_count}건`,
+        `예산 파일 스테이징 완료 (${json.batch.filename}): 수입 ${fmtWon(s.recalculated_income)}, 지출 ${fmtWon(s.recalculated_expense)}, 수식오류 ${s.formula_error_count}건` +
+        (s.missing_income_subtotal ? " · 수입 소계 누락" : "") +
+        (s.income_difference ? " · 수입 상세와 원본 합계 차이 " + fmtWon(s.income_difference) : ""),
       );
       await loadAll(selectedVersionId);
     } catch (err) {
@@ -511,6 +522,12 @@ export default function ErpWorkspace({
               )}
 
             {budgets?.permissions.can_manage_budget && (
+              <label className="text-xs">이관 회계연도{" "}
+                <input className="w-16 border rounded p-1" inputMode="numeric"
+                  value={importYear} onChange={e => setImportYear(e.target.value)} />
+              </label>
+            )}
+            {budgets?.permissions.can_manage_budget && (
               <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
                 <Upload className="w-4 h-4" /> 예산 파일 업로드
                 <input
@@ -553,6 +570,8 @@ export default function ErpWorkspace({
 
         {subTab !== "payments" && (
           <Tools
+            extendedTerms={extendedTerms}
+            batchYear={batchYear}
             key={String(selectedVersionId) + currentVersion?.status}
             draft={
               currentVersion?.status === "DRAFT" ? currentVersion : undefined
@@ -1009,7 +1028,8 @@ export default function ErpWorkspace({
                       <button
                         type="button"
                         disabled={paying}
-                        onClick={() => void handleConfirmPayment(exp)}
+                        onClick={() => paymentsPort && "confirmReviewed" in paymentsPort
+                          ? setSubTab("payments") : void handleConfirmPayment(exp)}
                         className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700"
                       >
                         잔액 지급 확인 ({fmtWon(exp.remaining_amount)})

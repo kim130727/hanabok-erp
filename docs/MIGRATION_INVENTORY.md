@@ -286,3 +286,9 @@ adapters/app.tsx의 상단 브랜드 로고를 기존 임시 SVG에서 `design/h
 ## H-02 · 2027-01-02
 
 `src/expenseAmounts.ts`는 화면·모의 재정 로직의 금액 규칙을 공유한다. `src/erpReceipt.ts`는 기존 응답과 지출별 상신·지급 결과를 검사한다. 추가 의존성 없음. [합성 검증 결과와 미검증 범위](FEATURE_PARITY.md#h-02--2027-01-02)를 참고한다.
+
+## H-04A · 2027-01-02
+
+- H-02 금액·상신 검사와 공용 `functions/ledger.ts`를 재사용했다. 합성 예산 이관, 회차 산정(`functions/recurring.ts`), 결재·지급 필터와 모의 지급 수단·일자 입력을 추가했다.
+- [기존 계약](HANABOK_API_CONTRACTS.md)의 `PaymentsPort`는 유지한다. 확장 기능은 명시적으로 제공하는 포트에서만 사용한다. 지급 결과의 지출 ID·상태·금액·참조번호를 검증한다. 기존 필드가 없는 응답은 성공 처리하지 않으며 호스트 확인이 필요하다.
+- 새 의존성 없음. [검증 결과 및 잔여 항목](FEATURE_PARITY.md)과 [기획안](../todo/Hanabok_ERP_Church_Finance_Plan_v1.0.md) 참조. 운영 환경과 실제 지급·결재는 미검증이다.

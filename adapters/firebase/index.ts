@@ -1,3 +1,4 @@
+import { checkPaymentReceipt } from "../../src/paymentReview";
 import type { Payable, PaymentsPort } from "../../contracts/v1/ports";
 import type { Operation } from "../../src/eapproval/api";
 import type { RequestApi } from "../../src/workspace";
@@ -133,10 +134,11 @@ export function createFirebaseRuntime(
       return result;
     },
     async confirm(expenseId, amount, referenceNo) {
-      await api(`/api/v1/erp/expenses/${expenseId}/payments/`, {
+      const result = await api(`/api/v1/erp/expenses/${expenseId}/payments/`, {
         method: "POST",
         body: JSON.stringify({ amount, reference_no: referenceNo }),
       });
+      checkPaymentReceipt(result, expenseId, amount, referenceNo);
     },
   };
 

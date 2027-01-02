@@ -28,6 +28,8 @@ export interface Member {
   profile?: Record<string, string>;
 }
 export interface Summary {
+  approved_on?: string;
+  department_name?: string;
   id: number;
   title: string;
   content: string;
